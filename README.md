@@ -2,6 +2,8 @@
 
 <p align="center"><b>Internet radio for Android, Android Auto and Windows.</b> Free, no ads, no account. · <a href="README.it.md">Italiano</a></p>
 
+<p align="center"><a href="https://github.com/jeko1975/OpenRadioTuner/releases/latest"><b>Download for Android and Windows</b></a></p>
+
 <img src="docs/windows.png" width="760" alt="OpenRadioTuner on Windows: player on the left, station list on the right">
 
 - **Every station of your country**, or of several, from the public [Radio Browser](https://www.radio-browser.info) directory: popular, by genre, A–Z, search.

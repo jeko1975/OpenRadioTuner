@@ -2,6 +2,8 @@
 
 <p align="center"><b>La radio via internet per Android, Android Auto e Windows.</b> Gratis, senza pubblicità né account. · <a href="README.md">English</a></p>
 
+<p align="center"><a href="https://github.com/jeko1975/OpenRadioTuner/releases/latest"><b>Scarica per Android e Windows</b></a></p>
+
 <img src="docs/stili.png" width="760" alt="OpenRadioTuner su Windows: la scelta fra i dodici stili">
 
 - **Tutte le stazioni del tuo paese**, o di più paesi, dall'elenco pubblico [Radio Browser](https://www.radio-browser.info): popolari, per genere, dalla A alla Z, ricerca.
