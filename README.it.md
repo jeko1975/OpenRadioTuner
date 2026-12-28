@@ -6,13 +6,15 @@
 
 - **Tutte le stazioni del tuo paese**, o di più paesi, dall'elenco pubblico [Radio Browser](https://www.radio-browser.info): popolari, per genere, dalla A alla Z, ricerca.
 - **Preferite**, loghi e titolo del brano quando la stazione lo manda.
-- **Pausa e 30 secondi indietro** sulla diretta, poi si torna in diretta.
+- **Pausa e 30 secondi indietro** sulla diretta, poi si torna in diretta. Su Android si accende in *Impostazioni → Ascolto*: in pausa consuma dati.
 - **Dodici stili**: equalizzatore, occhio magico, VU meter, giradischi, cassetta… che si muovono col suono.
 - Italiano, inglese, francese, tedesco, spagnolo.
 
 Serve internet: non è un ricevitore FM o DAB.
 
 ## Android e Android Auto
+
+<img src="docs/auto.png" height="300" alt="Le stazioni popolari sullo schermo di Android Auto"> <img src="docs/telefono.png" height="300" alt="OpenRadioTuner, Android">
 
 Da Android 8. In auto è un'app di musica: dallo schermo si sfogliano preferite, popolari e generi, funzionano i tasti del volante e si può
 chiedere una stazione all'assistente. I dodici stili sono sul telefono: in Android Auto l'aspetto delle app di musica lo decide Android Auto.

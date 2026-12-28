@@ -26,9 +26,14 @@ def retry(n):
 
 
 def song(raw):
-    """Il titolo come lo manda la radio, ripulito: certe mandano codici della regia o solo un trattino."""
+    """Il titolo come lo manda la radio, ripulito: certe mandano codici della regia o solo un trattino. Come RadioRules.song su Android."""
     m = re.search(r'text="([^"]*)"', raw)
-    return re.sub(r"\s+", " ", m[1] if m else raw).strip().strip("-~*|").strip()[:200]
+    t = m[1] if m else raw
+    parts = t.split("~") if t.count("~") > 1 else t.split("*")[1:] if t.count("*") > 2 else None
+    if parts:
+        t = " - ".join(p.strip() for p in parts[:2] if p.strip())
+    t = re.sub(r"\s*\{[^}]*\}?\s*$", "", t)
+    return re.sub(r"\s+", " ", t).strip().strip("-~*|").strip()[:200]
 
 
 def icy_title(block):

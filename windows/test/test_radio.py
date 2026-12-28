@@ -75,6 +75,10 @@ class Sound(unittest.TestCase):
         self.assertEqual("Perch\u00e9", flusso.icy_title("StreamTitle='Perch\u00e9';".encode("latin-1")))
         self.assertEqual("A - B", flusso.song(' x text="A  -  B" y '))
         self.assertEqual("", flusso.song(" - "))
+        self.assertEqual("Via - Claudio Baglioni", flusso.song("Via~Claudio Baglioni~~1981~~311~2026-12-28T07:45:38~Radio~225.96~318a5c87"))
+        self.assertEqual("Radio Disco", flusso.song("Radio Disco~~~~~6~2026"))
+        self.assertEqual("BETTE DAVIS EYES - KIM CARNES", flusso.song("Song*BETTE DAVIS EYES*KIM CARNES*1981*8cbb75bd-1a5c"))
+        self.assertEqual("Salieri - Sinfonia", flusso.song("Salieri - Sinfonia  { info: sito.it }"))
 
     def test_playlists(self):
         master = '#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=64000\na.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=128000,CODECS="mp4a,x"\nb.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=3000000\nv.m3u8'

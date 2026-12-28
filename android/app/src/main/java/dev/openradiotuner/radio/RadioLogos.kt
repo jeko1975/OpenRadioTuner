@@ -66,11 +66,14 @@ internal object RadioLogos {
         if (runCatching { load(dir, s) }.getOrNull() != null && f.exists()) return f
         val drawn = File(context.cacheDir, "radio_iniziali/" + clean(id) + ".webp")
         if (drawn.exists()) return drawn
-        val b = Bitmap.createBitmap(SIDE, SIDE, Bitmap.Config.ARGB_8888)
-        StationArt.paint(Canvas(b), RectF(0f, 0f, SIDE.toFloat(), SIDE.toFloat()), 0f, null, s, Paint(Paint.ANTI_ALIAS_FLAG))
         drawn.parentFile?.mkdirs()
-        save(drawn, b)
+        save(drawn, initials(s))
         return drawn
+    }
+
+    /** Le iniziali su fondo colorato, per chi non ha il logo. */
+    fun initials(s: Station): Bitmap = Bitmap.createBitmap(SIDE, SIDE, Bitmap.Config.ARGB_8888).also {
+        StationArt.paint(Canvas(it), RectF(0f, 0f, SIDE.toFloat(), SIDE.toFloat()), 0f, null, s, Paint(Paint.ANTI_ALIAS_FLAG))
     }
 
     private val bulk = Executors.newFixedThreadPool(4) { Thread(it, "radio-loghi").apply { priority = Thread.MIN_PRIORITY } }

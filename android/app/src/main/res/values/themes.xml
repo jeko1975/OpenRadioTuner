@@ -7,5 +7,14 @@
         <item name="android:statusBarColor">@color/back</item>
         <item name="android:navigationBarColor">@color/back</item>
         <item name="android:colorAccent">#FFFF7FA8</item>
+        <item name="android:alertDialogTheme">@style/Theme.Radio.Dialog</item>
+    </style>
+    <style name="Theme.Radio.Dialog" parent="android:Theme.DeviceDefault.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/dialog</item>
+        <item name="android:colorAccent">#FFFF7FA8</item>
+        <item name="android:buttonBarButtonStyle">@style/DialogButton</item>
+    </style>
+    <style name="DialogButton" parent="android:Widget.DeviceDefault.Button.Borderless.Colored">
+        <item name="android:textColor">#FFFF7FA8</item>
     </style>
 </resources>

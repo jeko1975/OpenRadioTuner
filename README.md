@@ -6,13 +6,15 @@
 
 - **Every station of your country**, or of several, from the public [Radio Browser](https://www.radio-browser.info) directory: popular, by genre, A–Z, search.
 - **Favourites**, station logos and the title of the song when the station sends it.
-- **Pause and go back 30 seconds** on live radio, then return to live.
+- **Pause and go back 30 seconds** on live radio, then return to live. On Android turn it on in *Settings → Listening*: it uses data while paused.
 - **Twelve looks**: equalizer, magic eye, VU meters, turntable, cassette… moving with the sound.
 - English, Italian, French, German, Spanish.
 
 It needs an internet connection: it is not an FM or DAB receiver.
 
 ## Android and Android Auto
+
+<img src="docs/auto.png" height="300" alt="Popular stations on the Android Auto screen"> <img src="docs/telefono.png" height="300" alt="OpenRadioTuner, Android">
 
 Android 8 or later. In the car it is a music app: browse favourites, popular stations and genres from the car screen, use the steering wheel
 buttons, or ask the assistant for a station. The twelve looks are on the phone: Android Auto draws music apps its own way.

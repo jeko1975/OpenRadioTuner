@@ -663,9 +663,12 @@ object Radio {
 
     private fun metadata(s: Station): MediaMetadata = MediaMetadata.Builder()
         .putString(MediaMetadata.METADATA_KEY_TITLE, song.ifEmpty { s.name })
-        .putString(MediaMetadata.METADATA_KEY_ARTIST, if (song.isEmpty()) tr(R.string.app_name) else s.name)
-        .apply { logo(s)?.let { putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, it) } }
+        .putString(MediaMetadata.METADATA_KEY_ARTIST, if (song.isEmpty()) s.place.ifEmpty { s.quality } else s.name)
+        .putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, logo(s) ?: (drawn?.takeIf { it.first == s.name } ?: (s.name to RadioLogos.initials(s)).also { drawn = it }).second)
         .build()
+
+    /** Le iniziali disegnate per ultime: [publish] passa di qui spesso. */
+    private var drawn: Pair<String, Bitmap>? = null
 
     /** Il logo se c'e' gia'; se no lo chiede, e quando arriva ripubblica. */
     internal fun logo(s: Station): Bitmap? = RadioLogos.get(app, s) { if (station?.id == s.id) publish() }
