@@ -20,7 +20,7 @@ Da Android 8. In auto è un'app di musica: dallo schermo si sfogliano preferite,
 chiedere una stazione all'assistente. I dodici stili sono sul telefono: in Android Auto l'aspetto delle app di musica lo decide Android Auto.
 
 Android Auto nasconde le app che non vengono dal Play Store. Per vederla: impostazioni di Android Auto → dieci tocchi su *Versione* → ⋮ →
-*Impostazioni sviluppatore* → *Origini sconosciute*, poi accenderla in *Personalizza Avvio app*. Su certi telefoni non basta.
+*Impostazioni sviluppatore* → *Origini sconosciute*, poi accenderla in *Personalizza Avvio app*. Su certi telefoni non basta: `tools/installa.ps1` la installa dal PC dichiarando il Play Store come provenienza.
 
 Si compila con `android/build.ps1` (JDK 21, Android SDK 35, Gradle 8.14), oppure con `gradle assembleDebug` dentro `android`.
 

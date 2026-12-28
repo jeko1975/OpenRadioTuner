@@ -20,7 +20,7 @@ Android 8 or later. In the car it is a music app: browse favourites, popular sta
 buttons, or ask the assistant for a station. The twelve looks are on the phone: Android Auto draws music apps its own way.
 
 Android Auto hides apps that do not come from the Play Store. To see it: Android Auto settings → tap *Version* ten times → ⋮ → *Developer
-settings* → *Unknown sources*, then enable it in *Customize launcher*. On some phones this is not enough.
+settings* → *Unknown sources*, then enable it in *Customize launcher*. On some phones this is not enough: `tools/installa.ps1` installs it from the PC declaring the Play Store as its source.
 
 Build: `android/build.ps1` (JDK 21, Android SDK 35, Gradle 8.14), or `gradle assembleDebug` inside `android`.
 
