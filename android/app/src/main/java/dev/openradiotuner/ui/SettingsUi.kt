@@ -3,10 +3,12 @@ package dev.openradiotuner.ui
 import android.app.Activity
 import android.app.AlertDialog
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.BaseAdapter
+import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.TextView
@@ -17,6 +19,7 @@ import dev.openradiotuner.radio.FakeBeat
 import dev.openradiotuner.radio.RadioCheck
 import dev.openradiotuner.radio.RadioData
 import dev.openradiotuner.radio.RadioDirectory
+import dev.openradiotuner.radio.RadioEq
 import dev.openradiotuner.radio.RadioHealth
 import dev.openradiotuner.radio.RadioLight
 import dev.openradiotuner.radio.RadioPrefs
@@ -32,6 +35,7 @@ internal object SettingsUi {
         val testing = RadioCheck.running
         val rows = listOf<Pair<String, () -> Unit>>(
             "${a.getString(R.string.radio_set_tuner)}: ${RadioStyle.get(a).label}" to { chooseStyle(a) },
+            a.getString(R.string.radio_eq) to { equalizer(a) },
             a.getString(R.string.radio_listen) to { chooseListening(a) },
             "${a.getString(R.string.radio_country)}: ${RadioPrefs.countries(a).joinToString { RadioPrefs.countryName(it) }}" to { chooseCountries(a, onChanged) },
             (a.getString(R.string.radio_update) + (RadioPrefs.listDate(a)?.let { " ($it)" } ?: "")) to { toast(a.getString(R.string.radio_loading)); fetch(a, true, onChanged) },
@@ -46,8 +50,42 @@ internal object SettingsUi {
             .show()
     }
 
+    /** L'equalizzatore: si sente mentre si sposta. */
+    fun equalizer(a: Activity, onChanged: () -> Unit = {}) {
+        val d = a.resources.displayMetrics.density
+        fun dp(v: Int) = (v * d).toInt()
+        val accent = RadioStyle.get(a).accent
+        val chips = LinkedHashMap<RadioEq.Preset, TextView>()
+        fun lit() {
+            val now = RadioEq.gains(a)
+            for ((p, v) in chips) p.gains.contentEquals(now).let {
+                v.background = GradientDrawable().apply { setColor(if (it) accent else 0xFF2A313C.toInt()); cornerRadius = 19 * d }
+                v.setTextColor(if (it) 0xFF1A1016.toInt() else Color.WHITE)
+            }
+            onChanged()
+        }
+        val view = EqView(a, accent, RadioEq.gains(a)) { RadioEq.set(a, it); lit() }
+        val row = LinearLayout(a).apply { setPadding(dp(20), 0, dp(20), 0) }
+        for (p in RadioEq.PRESETS) row.addView(TextView(a).apply {
+            RadioUi.line(this, 14f, Color.WHITE)
+            setText(p.label)
+            gravity = Gravity.CENTER
+            setPadding(dp(14), 0, dp(14), 0)
+            setOnClickListener { RadioEq.set(a, p.gains); view.show(p.gains); lit() }
+            chips[p] = this
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(38)).apply { marginEnd = dp(6) })
+        lit()
+        val high = minOf(240, (a.resources.displayMetrics.heightPixels / d).toInt() - 210).coerceAtLeast(120)
+        AlertDialog.Builder(a).setTitle(R.string.radio_eq).setView(LinearLayout(a).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(12), 0, 0)
+            addView(HorizontalScrollView(a).apply { isHorizontalScrollBarEnabled = false; addView(row) })
+            addView(view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(high)).apply { setMargins(dp(12), dp(14), dp(12), 0) })
+        }).setPositiveButton(R.string.radio_close, null).show()
+    }
+
     /** I dodici stili, ognuno col suo disegno che si muove. */
-    private fun chooseStyle(a: Activity) {
+    fun chooseStyle(a: Activity) {
         val d = a.resources.displayMetrics.density
         fun dp(v: Int) = (v * d).toInt()
         val now = RadioStyle.get(a)

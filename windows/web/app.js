@@ -9,7 +9,7 @@ const api = async (name, body = {}) => {
   return v;
 };
 
-let common, texts, prefs, home, countries, mutes, country, fx, beat, names;
+let common, texts, prefs, home, countries, mutes, country, fx, small, beat, names;
 /** Testo tradotto, coi segnaposto di Android: %1$s, %2$d. */
 const T = (key, ...v) => (texts[key] ?? key).replace(/%(\d)\$[sd]/g, (_, i) => v[i - 1]);
 const countryName = c => c ? names.of(c) : T('world');
@@ -32,7 +32,7 @@ function lag() {
 
 function sound() {
   // Il browser vuole un gesto prima di far suonare: qui si arriva sempre da un clic o da un tasto.
-  if (!beat) { try { beat = new RealBeat(audio); beat.gain.gain.value = loud; audio.volume = 1; fx.beat = beat; } catch (e) { console.warn(e); } }
+  if (!beat) { try { beat = new RealBeat(audio); beat.gain.gain.value = loud; audio.volume = 1; fx.beat = small.beat = beat; beat.equalize(prefs.eq); } catch (e) { console.warn(e); } }
   beat?.context.resume();
 }
 
@@ -229,19 +229,19 @@ let artOf = null, played = null;
 function paint() {
   const s = now.station || prefs.last, text = s ? status() : T('pick'), fav = s && prefs.favorites.some(f => f.id === s.id);
   $('name').textContent = s?.name ?? 'OpenRadioTuner';
-  $('song').textContent = text;
-  $('song').classList.toggle('bad', now.state === 'failed');
+  $('title').textContent = $('name').textContent;
+  for (const id of ['song', 'text']) { $(id).textContent = text; $(id).classList.toggle('bad', now.state === 'failed'); }
   if (artOf !== (s?.id ?? '')) { artOf = s?.id ?? ''; art($('art'), s); }
-  $('art').hidden = style().logo || !s;
-  fx.set(s?.name ?? '', now.state === 'playing', text, logoOf(s));
+  $('art').hidden = !s;
+  for (const f of [fx, small]) f.set(s?.name ?? '', now.state === 'playing', text, logoOf(s));
   set($('play'), on() ? 'pause' : 'play', T(on() ? 'pause' : 'play'));
   set($('star'), fav ? 'star' : 'empty', T('star')); $('star').classList.toggle('on', !!fav); $('star').hidden = !s;
   $('back').disabled = !(now.stream && now.info?.shift && (now.state === 'playing' || now.state === 'paused'));
   $('live').disabled = !lag(); $('live').classList.toggle('on', !!lag());
   if (checkSeen) $('country').textContent = countryLabel();
-  const line = $('list').querySelector('li.now small');
-  if (line) line.textContent = status();
-  if (played !== now.station?.id) { played = now.station?.id; markNow(); }
+  for (const line of document.querySelectorAll('li.now small')) line.textContent = status();
+  const key = now.state !== 'off' && now.station?.id + on();
+  if (played !== key) { played = key; markNow(); }
   if ('mediaSession' in navigator && s && now.state !== 'off') {
     const title = now.song || s.name, artist = now.song ? s.name : 'OpenRadioTuner', key = title + '|' + artist;
     if (paint.key !== key) { paint.key = key; navigator.mediaSession.metadata = new MediaMetadata({ title, artist, artwork: logoOf(s) ? [{ src: new URL('logo/' + s.id, location.href).href }] : [] }); }
@@ -304,28 +304,43 @@ function show(list, message = null, click = null) {
   if (top) $('list').scrollTop = 0;
 }
 
+/** Una stazione: riga, o scheda se sta in «cards». [queue]: dove vanno avanti e indietro. */
+function item(s, queue) {
+  const muted = mutes[s.id], isFav = prefs.favorites.some(f => f.id === s.id), a = el('div', { className: 'art' });
+  const star = el('button', { className: 'icon star' }), go = el('button', { className: 'go', tabIndex: -1 });
+  art(a, s);
+  set(star, isFav ? 'star' : 'empty', T('star')); star.classList.toggle('on', isFav);
+  star.onclick = e => { e.stopPropagation(); favorite(s); };
+  go.onclick = e => { e.stopPropagation(); if (now.station?.id === s.id && now.state !== 'off') toggle(); else play(s, queue); };
+  const from = s.country && s.country !== country ? countryName(s.country) : '';
+  const sub = muted ? T('mute_since', day(muted)) : [from, s.place, [s.codec === 'UNKNOWN' ? '' : s.codec, s.bitrate ? s.bitrate + 'k' : ''].filter(Boolean).join(' ')].filter(Boolean).join(' · ');
+  const li = el('li', { tabIndex: 0, className: muted ? 'mute' : '', title: s.name }, a, el('div', { className: 'words' }, el('b', { textContent: s.name }), el('small', { textContent: sub })), star, go);
+  li.dataset.id = s.id; li.dataset.sub = sub;
+  li.onclick = () => play(s, queue);
+  li.onkeydown = e => { if (e.key === 'Enter' && e.target === li) play(s, queue); };
+  return li;
+}
+
 function drawList() {
-  const fav = new Set(prefs.favorites.map(f => f.id));
-  $('list').replaceChildren(...shown.map((s, i) => {
-    const muted = mutes[s.id], a = el('div', { className: 'art' }), star = el('button', { className: 'icon star' });
-    art(a, s);
-    set(star, fav.has(s.id) ? 'star' : 'empty', T('star')); star.classList.toggle('on', fav.has(s.id));
-    star.onclick = e => { e.stopPropagation(); favorite(s); };
-    const from = s.country && s.country !== country ? countryName(s.country) : '';
-    const sub = muted ? T('mute_since', day(muted)) : [from, s.place, [s.codec === 'UNKNOWN' ? '' : s.codec, s.bitrate ? s.bitrate + 'k' : ''].filter(Boolean).join(' ')].filter(Boolean).join(' · ');
-    const li = el('li', { tabIndex: 0, className: muted ? 'mute' : '' }, a, el('div', {}, el('b', { textContent: s.name }), el('small', { textContent: sub })), star);
-    li.dataset.id = s.id; li.dataset.sub = sub;
-    li.onclick = () => play(s, shown);
-    li.onkeydown = e => { if (e.key === 'Enter' && e.target === li) play(s, shown); };
-    if (tab === 'favorites' && !$('search').value.trim()) movable(li, i);
-    return li;
-  }));
+  const text = $('search').value.trim(), mine = tab === 'favorites' && !text;
+  $('list').classList.toggle('cards', !text && (tab === 'popular' || tab.startsWith('g_')));
+  $('list').replaceChildren(...shown.map((s, i) => { const li = item(s, shown); if (mine) movable(li, i); return li; }));
   markNow();
 }
+
+/** Le preferite, sempre a sinistra quando c'e' posto. */
+function drawLibrary() {
+  const f = prefs.favorites;
+  $('empty').hidden = !!f.length;
+  $('favorites').replaceChildren(...f.map((s, i) => { const li = item(s, f); movable(li, i); return li; }));
+  markNow();
+}
+
 function markNow() {
-  for (const li of $('list').children) {
+  for (const li of document.querySelectorAll('.rows > li')) {
     const is = now.state !== 'off' && li.dataset.id === now.station?.id;
     if (li.classList.contains('now') !== is) { li.classList.toggle('now', is); li.querySelector('small').textContent = is ? status() : li.dataset.sub; }
+    set(li.querySelector('.go'), is && on() ? 'pause' : 'play', T(is && on() ? 'pause' : 'play'));
   }
 }
 
@@ -339,20 +354,27 @@ function movable(li, i) {
     const from = Number(e.dataTransfer.getData('text/plain')), ids = prefs.favorites.map(f => f.id);
     ids.splice(i, 0, ...ids.splice(from, 1));
     prefs.favorites = await api('order', { ids });
-    pick();
+    drawLibrary();
+    if (tab === 'favorites') pick();
   };
 }
 
 async function favorite(s) {
   prefs.favorites = await api('favorite', { id: s.id });
-  if (tab === 'favorites') pick(); else drawList();
+  drawLibrary();
+  if (tab === 'favorites' && !$('search').value.trim()) pick();
+  else for (const li of $('list').children) if (li.dataset.id === s.id) { const b = li.querySelector('.star'), is = prefs.favorites.some(f => f.id === s.id); set(b, is ? 'star' : 'empty', T('star')); b.classList.toggle('on', is); }
   paint();
 }
+
+/** Con la libreria a sinistra le preferite non servono anche fra le schede. */
+const roomy = matchMedia('(min-width: 861px)');
+roomy.onchange = () => { if (roomy.matches && tab === 'favorites') { tab = 'popular'; if (lists) pick(); else load(); } fillTabs(); };
 
 function chip(label, isOn, click) { const b = el('button', { textContent: label, onclick: click }); b.classList.toggle('on', isOn); return b; }
 function fillTabs() {
   const genres = lists ? common.genres.filter(g => lists.genres[g.id]).map(g => ['g_' + g.id, T(g.label)]) : [];
-  const all = [['favorites', T('favorites')], ['popular', T('popular')], ...genres, ['all', T('all')]];
+  const all = [...(roomy.matches ? [] : [['favorites', T('favorites')]]), ['popular', T('popular')], ...genres, ['all', T('all')]];
   if (lists?.stations.some(s => mutes[s.id])) all.push(['mute', T('mute')]);
   $('tabs').replaceChildren(...all.map(([id, label]) => chip(label, id === tab && !$('search').value.trim(), () => {
     tab = id; $('search').value = ''; asked++;
@@ -378,8 +400,9 @@ dialog.onclick = e => { if (e.target === dialog) dialog.close(); };
 function toast(text) { $('toast').textContent = text; $('toast').classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => $('toast').classList.remove('on'), 5000); }
 
 function settings() {
-  openDialog(T('settings'), el('div', { className: 'rows' },
+  openDialog(T('settings'), el('div', { className: 'choices' },
     button(`${T('set_tuner')}: ${T('s_' + style().id)}`, chooseStyle),
+    button(T('eq'), equalizer),
     button(`${T('country')}: ${countries.map(countryName).join(', ')}`, chooseCountries),
     button(T('update') + (lists ? ` (${T('list_of', day(lists.date))})` : ''), closing(updateLists)),
     checkSeen?.running ? button(`${T('check_stop')} · ${T('check_running', checkSeen.done, checkSeen.total, checkSeen.mute)}`, closing(() => api('check'))) : button(T('check'), chooseCheck)),
@@ -394,6 +417,27 @@ function chooseStyle() {
     return b;
   })), end(button(T('cancel'), closing())));
 }
+
+/** L'equalizzatore: si sente mentre si sposta. */
+function equalizer() {
+  let g = [...prefs.eq];
+  const label = v => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v);
+  const cols = common.bands.map((hz, i) => {
+    const e = el('input', { type: 'range', min: -12, max: 12, step: 1, value: g[i], ariaLabel: hz < 1000 ? hz + ' Hz' : hz / 1000 + ' kHz' }), v = el('b', { textContent: label(g[i]) });
+    e.oninput = () => { g[i] = Number(e.value); apply(); };
+    return { e, v, box: el('div', {}, v, e, el('small', { textContent: hz < 1000 ? hz : hz / 1000 + 'k' })) };
+  });
+  const chips = common.presets.map(p => chip(T(p.label), false, () => { g = [...p.gains]; apply(); }));
+  function apply() {
+    prefs.eq = g; beat?.equalize(g); lit();
+    cols.forEach((c, i) => { c.e.value = g[i]; c.v.textContent = label(g[i]); });
+    common.presets.forEach((p, i) => chips[i].classList.toggle('on', String(p.gains) === String(g)));
+    clearTimeout(equalizer.t); equalizer.t = setTimeout(() => api('save', { eq: g }), 400);
+  }
+  apply();
+  openDialog(T('eq'), el('nav', { className: 'presets' }, ...chips), el('div', { className: 'eq' }, ...cols.map(c => c.box)), end(button(T('close'), closing(), 'strong')));
+}
+const lit = () => $('equalizer').classList.toggle('on', prefs.eq.some(v => v));
 
 function chooseCountries() {
   const main = ['IT', 'GB', 'US', 'FR', 'DE', 'ES'], sort = new Intl.Collator(document.documentElement.lang).compare;
@@ -433,7 +477,9 @@ function dress() {
   const s = style();
   document.documentElement.style.setProperty('--accent', s.accent);
   document.documentElement.style.setProperty('--back', s.back);
-  fx.style = s; fx.wake();
+  $('styles').textContent = `${T('set_tuner')}: ${T('s_' + s.id)}`;
+  for (const f of [fx, small]) { f.style = s; f.wake(); }
+  $('player').classList.toggle('moving', s.id !== 'classic');
   paint();
 }
 
@@ -452,7 +498,7 @@ $('silence').onclick = () => volume(Number($('volume').value), !silent);
 $('play').onclick = toggle; $('next').onclick = () => step(1); $('previous').onclick = () => step(-1);
 $('back').onclick = rewind; $('live').onclick = goLive;
 $('star').onclick = () => favorite(now.station || prefs.last);
-$('settings').onclick = settings; $('country').onclick = chooseCountries;
+$('settings').onclick = settings; $('styles').onclick = chooseStyle; $('equalizer').onclick = equalizer; $('country').onclick = chooseCountries;
 $('search').oninput = () => { clearTimeout(search.t); search.t = setTimeout(() => { fillTabs(); if (!lists && !$('search').value.trim()) load(); else pick(); }, 250); };
 addEventListener('keydown', e => {
   if (dialog.open || e.ctrlKey && e.key !== 'f' || e.altKey) return;
@@ -478,10 +524,14 @@ if ('mediaSession' in navigator) for (const [k, f] of [['play', resume], ['pause
   $('live').textContent = T('live'); $('volume').title = T('volume'); $('volume').setAttribute('aria-label', T('volume'));
   country = countries.includes(prefs.country) ? prefs.country : countries[0];
   tab = prefs.tab ?? (prefs.favorites.length ? 'favorites' : 'popular');
+  if (roomy.matches && tab === 'favorites') tab = 'popular';
+  $('mine').textContent = T('favorites'); $('empty').textContent = T('no_favorites');
   now.queue = prefs.favorites;
-  fx = new Fx($('fx'), style(), fakeBeat);
+  fx = new Fx($('fx'), style(), fakeBeat); small = new Fx($('small'), style(), fakeBeat);
   volume(prefs.volume);
   dress();
+  lit();
+  drawLibrary();
   fillTabs();
   load();
 })();

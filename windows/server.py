@@ -11,7 +11,7 @@ from flusso import Stream, plays
 
 TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
          ".json": "application/json; charset=utf-8", ".svg": "image/svg+xml"}
-BASIC = {"countries": [""], "country": None, "favorites": [], "last": None, "style": "classic", "volume": 0.8, "tab": None}
+BASIC = {"countries": [""], "country": None, "favorites": [], "last": None, "style": "classic", "volume": 0.8, "tab": None, "eq": [0] * 7}
 
 
 class Radio:

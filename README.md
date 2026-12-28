@@ -4,22 +4,26 @@
 
 <p align="center"><a href="https://github.com/jeko1975/OpenRadioTuner/releases/latest"><b>Download for Android and Windows</b></a></p>
 
-<img src="docs/windows.png" width="760" alt="OpenRadioTuner on Windows: player on the left, station list on the right">
+<p align="center">
+  <img src="docs/demo/openradiotuner-demo.webp" width="800" alt="Animated demo of OpenRadioTuner: stations by genre, search, animated styles, equalizer and 30 seconds back on Windows, then the phone app and Android Auto">
+  <br><a href="https://github.com/jeko1975/OpenRadioTuner/raw/main/docs/demo/openradiotuner-demo.mp4">Download the video</a> (MP4, no sound)
+</p>
 
 - **Every station of your country**, or of several, from the public [Radio Browser](https://www.radio-browser.info) directory: popular, by genre, A–Z, search.
 - **Favourites**, station logos and the title of the song when the station sends it.
 - **Pause and go back 30 seconds** on live radio, then return to live. On Android turn it on in *Settings → Listening*: it uses data while paused.
-- **Twelve looks**: equalizer, magic eye, VU meters, turntable, cassette… moving with the sound.
+- **Equalizer**: seven bands and ready-made settings, on Android (also while in the car) and Windows.
+- **Twelve animated styles**: sound bars, magic eye, VU meters, turntable, cassette… moving with the sound.
 - English, Italian, French, German, Spanish.
 
 It needs an internet connection: it is not an FM or DAB receiver.
 
 ## Android and Android Auto
 
-<img src="docs/auto.png" height="300" alt="Popular stations on the Android Auto screen"> <img src="docs/telefono.png" height="300" alt="OpenRadioTuner, Android">
+<img src="docs/telefono.png" height="330" alt="OpenRadioTuner, Android: popular stations with the player bar, full player with the turntable, equalizer, 80s car stereo style"> <img src="docs/auto.png" height="330" alt="Popular stations on the Android Auto screen">
 
 Android 8 or later. In the car it is a music app: browse favourites, popular stations and genres from the car screen, use the steering wheel
-buttons, or ask the assistant for a station. The twelve looks are on the phone: Android Auto draws music apps its own way.
+buttons, or ask the assistant for a station. The bar at the bottom opens the full player, with the animated style and the equalizer. The twelve styles are on the phone: Android Auto draws music apps its own way.
 
 Android Auto hides apps that do not come from the Play Store. To see it: Android Auto settings → tap *Version* ten times → ⋮ → *Developer
 settings* → *Unknown sources*, then enable it in *Customize launcher*. On some phones this is not enough: `tools/installa.ps1` installs it from the PC declaring the Play Store as its source.
@@ -27,6 +31,8 @@ settings* → *Unknown sources*, then enable it in *Customize launcher*. On some
 Build: `android/build.ps1` (JDK 21, Android SDK 35, Gradle 8.14), or `gradle assembleDebug` inside `android`.
 
 ## Windows
+
+<img src="docs/windows.png" width="760" alt="OpenRadioTuner on Windows: favorites on the left, stations in the middle, animated style on the right, player at the bottom">
 
 One file, `OpenRadioTuner.exe`, nothing to install: Windows 10 or 11 with WebView2, already part of the system. Favourites and settings are in
 `%LOCALAPPDATA%\OpenRadioTuner`. The program is not signed, so SmartScreen may warn at the first start.

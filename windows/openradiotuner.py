@@ -49,12 +49,14 @@ def main():
     local = server.start(radio)
     place = DATA / "finestra.json"
     size = read_json(place, {})
-    window = webview.create_window(NAME, local.url, width=size.get("w", 1000), height=size.get("h", 660), min_size=(420, 480),
+    if size.get("w", 0) < 400 or size.get("h", 0) < 400:
+        size = {"max": size.get("max", False)}
+    window = webview.create_window(NAME, local.url, width=size.get("w", 1240), height=size.get("h", 780), min_size=(420, 480),
                                    maximized=size.get("max", False), background_color="#0B0E12")
-    state = {"max": size.get("max", False), "w": size.get("w", 1000), "h": size.get("h", 660)}
+    state = {"max": size.get("max", False), "w": size.get("w", 1240), "h": size.get("h", 780)}
 
     def resized(w, h):
-        if not state["max"]:
+        if not state["max"] and w >= 400 and h >= 400:  # ridotta a icona misura 160x28
             state.update(w=int(w), h=int(h))
 
     window.events.maximized += lambda: state.update(max=True)

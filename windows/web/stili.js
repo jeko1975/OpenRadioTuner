@@ -21,7 +21,11 @@ class RealBeat {
     const c = this.context = new AudioContext();
     const source = c.createMediaElementSource(audio);
     // Il volume sta dopo: gli effetti si muovono uguale anche a volume basso.
-    this.gain = c.createGain(); source.connect(this.gain); this.gain.connect(c.destination);
+    this.gain = c.createGain(); this.gain.connect(c.destination);
+    // Fra il suono e il volume, l'equalizzatore: gli effetti ascoltano prima, come su Android.
+    this.pre = c.createGain(); source.connect(this.pre);
+    this.eq = common.bands.map((hz, i) => { const f = c.createBiquadFilter(); f.type = i === 0 ? 'lowshelf' : i === common.bands.length - 1 ? 'highshelf' : 'peaking'; f.frequency.value = i === 0 ? 100 : i === common.bands.length - 1 ? 10000 : hz; f.Q.value = 1; f.gain.value = 0; return f; });
+    [this.pre, ...this.eq, this.gain].reduce((a, b) => (a.connect(b), b));
     const listen = node => { const a = c.createAnalyser(); a.fftSize = 1024; a.smoothingTimeConstant = 0; node.connect(a); return a; };
     this.all = listen(source);
     const split = c.createChannelSplitter(2);
@@ -31,6 +35,12 @@ class RealBeat {
     this.sides = [0, 1].map(i => { const a = c.createAnalyser(); a.fftSize = 1024; split.connect(a, i); return a; });
     this.db = new Float32Array(512); this.x = new Float32Array(1024); this.top = 0.5;
     this.edges = Array.from({ length: BANDS + 1 }, (_, i) => clamp(Math.floor(60 * (10000 / 60) ** (i / BANDS) * 1024 / c.sampleRate), 1, 511));
+  }
+  /** Alzando una banda si abbassa tutto altrettanto: un suono gia' pieno non si rovina. */
+  equalize(gains) {
+    const t = this.context.currentTime;
+    this.eq.forEach((f, i) => f.gain.setTargetAtTime(gains[i], t, 0.03));
+    this.pre.gain.setTargetAtTime(10 ** (-Math.max(0, ...gains) / 20), t, 0.03);
   }
   read(o) {
     this.all.getFloatFrequencyData(this.db);
@@ -283,6 +293,7 @@ class Fx {
 }
 
 const ICONS = {
+  equalizer: 'M10,20h4V4h-4v16zM4,20h4v-8H4v8zM16,9v11h4V9h-4z',
   radio: 'M3.24,6.15C2.51,6.43 2,7.17 2,8v12c0,1.1 0.89,2 2,2h16c1.11,0 2,-0.9 2,-2V8c0,-1.11 -0.89,-2 -2,-2H8.3l8.26,-3.34L15.88,1 3.24,6.15zM7,20c-1.66,0 -3,-1.34 -3,-3s1.34,-3 3,-3 3,1.34 3,3 -1.34,3 -3,3zM20,12h-2v-2h-2v2H4V8h16v4z',
   play: 'M8,5v14l11,-7z', pause: 'M6,19h4V5H6zM14,5v14h4V5z', next: 'M6,18l8.5,-6L6,6zM16,6v12h2V6z', previous: 'M6,6h2v12H6zM9.5,12l8.5,6V6z',
   back: 'M12,5V1L7,6l5,5V7a6,6 0 1,1 -6,6H4a8,8 0 1,0 8,-8z',

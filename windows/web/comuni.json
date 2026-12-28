@@ -55,7 +55,7 @@
    "check_text": "All %1$d stations of %2$s are opened one after another, with no sound. It takes a few minutes and about %3$d MB: better on Wi-Fi. Those that don’t play stay in the list, dimmed, with the date.",
    "s_classic": "Classic",
    "s_classic_hint": "Large logo, clean and easy to read",
-   "s_bars": "Equalizer",
+   "s_bars": "Sound bars",
    "s_bars_hint": "Bars that follow the sound",
    "s_waves": "Radio waves",
    "s_waves_hint": "Circles spreading from the logo",
@@ -96,11 +96,16 @@
    "settings": "Settings",
    "count": "%1$d stations",
    "kind": "Internet radio",
+   "eq": "Equalizer",
+   "eq_flat": "Flat",
+   "eq_bass": "More bass",
+   "eq_treble": "More treble",
+   "eq_voice": "Clear voices",
+   "close": "Close",
    "volume": "Volume",
    "mute_audio": "Mute",
    "ok": "OK",
-   "cancel": "Cancel",
-   "close": "Close"
+   "cancel": "Cancel"
   },
   "it": {
    "name": "Radio",
@@ -157,7 +162,7 @@
    "check_text": "Apro una dopo l’altra le %1$d stazioni di %2$s, senza audio. Ci vogliono alcuni minuti e circa %3$d MB: meglio col Wi-Fi. Quelle che non suonano restano in elenco, spente, con la data.",
    "s_classic": "Classico",
    "s_classic_hint": "Logo grande, pulito e leggibile",
-   "s_bars": "Equalizzatore",
+   "s_bars": "Barre del suono",
    "s_bars_hint": "Barre che seguono l’audio",
    "s_waves": "Onde radio",
    "s_waves_hint": "Cerchi che partono dal logo",
@@ -198,11 +203,16 @@
    "settings": "Impostazioni",
    "count": "%1$d stazioni",
    "kind": "Radio via internet",
+   "eq": "Equalizzatore",
+   "eq_flat": "Neutro",
+   "eq_bass": "Più bassi",
+   "eq_treble": "Più acuti",
+   "eq_voice": "Voci chiare",
+   "close": "Chiudi",
    "volume": "Volume",
    "mute_audio": "Muto",
    "ok": "OK",
-   "cancel": "Annulla",
-   "close": "Chiudi"
+   "cancel": "Annulla"
   },
   "fr": {
    "name": "Radio",
@@ -259,7 +269,7 @@
    "check_text": "Les %1$d stations (%2$s) sont ouvertes l’une après l’autre, sans son. Il faut quelques minutes et environ %3$d Mo : de préférence en Wi-Fi. Celles qui ne marchent pas restent dans la liste, grisées, avec la date.",
    "s_classic": "Classique",
    "s_classic_hint": "Grand logo, net et lisible",
-   "s_bars": "Égaliseur",
+   "s_bars": "Barres sonores",
    "s_bars_hint": "Des barres qui suivent le son",
    "s_waves": "Ondes radio",
    "s_waves_hint": "Des cercles partent du logo",
@@ -300,11 +310,16 @@
    "settings": "Réglages",
    "count": "%1$d stations",
    "kind": "Radio par internet",
+   "eq": "Égaliseur",
+   "eq_flat": "Neutre",
+   "eq_bass": "Plus de graves",
+   "eq_treble": "Plus d’aigus",
+   "eq_voice": "Voix claires",
+   "close": "Fermer",
    "volume": "Volume",
    "mute_audio": "Muet",
    "ok": "OK",
-   "cancel": "Annuler",
-   "close": "Fermer"
+   "cancel": "Annuler"
   },
   "de": {
    "name": "Radio",
@@ -361,7 +376,7 @@
    "check_text": "Alle %1$d Sender (%2$s) werden nacheinander ohne Ton geöffnet. Das dauert einige Minuten und braucht etwa %3$d MB: am besten im WLAN. Sender, die nicht laufen, bleiben abgeblendet mit Datum in der Liste.",
    "s_classic": "Klassisch",
    "s_classic_hint": "Großes Logo, klar und gut lesbar",
-   "s_bars": "Equalizer",
+   "s_bars": "Klangbalken",
    "s_bars_hint": "Balken folgen dem Ton",
    "s_waves": "Funkwellen",
    "s_waves_hint": "Kreise gehen vom Logo aus",
@@ -402,11 +417,16 @@
    "settings": "Einstellungen",
    "count": "%1$d Sender",
    "kind": "Internetradio",
+   "eq": "Equalizer",
+   "eq_flat": "Neutral",
+   "eq_bass": "Mehr Bass",
+   "eq_treble": "Mehr Höhen",
+   "eq_voice": "Klare Stimmen",
+   "close": "Schließen",
    "volume": "Lautstärke",
    "mute_audio": "Stumm",
    "ok": "OK",
-   "cancel": "Abbrechen",
-   "close": "Schließen"
+   "cancel": "Abbrechen"
   },
   "es": {
    "name": "Radio",
@@ -463,7 +483,7 @@
    "check_text": "Abro una tras otra las %1$d emisoras de %2$s, sin sonido. Tarda unos minutos y gasta unos %3$d MB: mejor con wifi. Las que no suenan se quedan en la lista, atenuadas, con la fecha.",
    "s_classic": "Clásico",
    "s_classic_hint": "Logo grande, limpio y legible",
-   "s_bars": "Ecualizador",
+   "s_bars": "Barras de sonido",
    "s_bars_hint": "Barras que siguen el sonido",
    "s_waves": "Ondas de radio",
    "s_waves_hint": "Círculos que salen del logo",
@@ -504,11 +524,16 @@
    "settings": "Ajustes",
    "count": "%1$d emisoras",
    "kind": "Radio por internet",
+   "eq": "Ecualizador",
+   "eq_flat": "Neutro",
+   "eq_bass": "Más graves",
+   "eq_treble": "Más agudos",
+   "eq_voice": "Voces claras",
+   "close": "Cerrar",
    "volume": "Volumen",
    "mute_audio": "Silenciar",
    "ok": "Aceptar",
-   "cancel": "Cancelar",
-   "close": "Cerrar"
+   "cancel": "Cancelar"
   }
  },
  "genres": [
@@ -699,6 +724,134 @@
    "accent": "#FF5A4F",
    "back": "#120606",
    "logo": false
+  }
+ ],
+ "bands": [
+  60,
+  170,
+  500,
+  1200,
+  3000,
+  7000,
+  14000
+ ],
+ "presets": [
+  {
+   "id": "flat",
+   "label": "eq_flat",
+   "gains": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "id": "bass",
+   "label": "eq_bass",
+   "gains": [
+    7,
+    5,
+    1,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "id": "treble",
+   "label": "eq_treble",
+   "gains": [
+    0,
+    0,
+    0,
+    0,
+    2,
+    5,
+    7
+   ]
+  },
+  {
+   "id": "voice",
+   "label": "eq_voice",
+   "gains": [
+    -6,
+    -3,
+    1,
+    4,
+    5,
+    2,
+    -2
+   ]
+  },
+  {
+   "id": "pop",
+   "label": "g_pop",
+   "gains": [
+    -1,
+    1,
+    3,
+    4,
+    3,
+    1,
+    0
+   ]
+  },
+  {
+   "id": "rock",
+   "label": "g_rock",
+   "gains": [
+    5,
+    3,
+    -1,
+    -1,
+    2,
+    4,
+    5
+   ]
+  },
+  {
+   "id": "dance",
+   "label": "g_dance",
+   "gains": [
+    7,
+    5,
+    0,
+    -1,
+    2,
+    4,
+    3
+   ]
+  },
+  {
+   "id": "jazz",
+   "label": "g_jazz",
+   "gains": [
+    3,
+    2,
+    0,
+    1,
+    1,
+    3,
+    4
+   ]
+  },
+  {
+   "id": "classical",
+   "label": "g_classical",
+   "gains": [
+    3,
+    2,
+    0,
+    0,
+    0,
+    2,
+    4
+   ]
   }
  ],
  "countries": [

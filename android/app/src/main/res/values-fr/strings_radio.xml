@@ -55,7 +55,7 @@
     <string name="radio_check_text">Les %1$d stations (%2$s) sont ouvertes l’une après l’autre, sans son. Il faut quelques minutes et environ %3$d Mo : de préférence en Wi-Fi. Celles qui ne marchent pas restent dans la liste, grisées, avec la date.</string>
     <string name="radio_s_classic">Classique</string>
     <string name="radio_s_classic_hint">Grand logo, net et lisible</string>
-    <string name="radio_s_bars">Égaliseur</string>
+    <string name="radio_s_bars">Barres sonores</string>
     <string name="radio_s_bars_hint">Des barres qui suivent le son</string>
     <string name="radio_s_waves">Ondes radio</string>
     <string name="radio_s_waves_hint">Des cercles partent du logo</string>
@@ -99,4 +99,10 @@ Ce sont les octets vraiment reçus : écoute, essai des stations, listes et logo
     <string name="radio_settings">Réglages</string>
     <string name="radio_count">%1$d stations</string>
     <string name="radio_kind">Radio par internet</string>
+    <string name="radio_eq">Égaliseur</string>
+    <string name="radio_eq_flat">Neutre</string>
+    <string name="radio_eq_bass">Plus de graves</string>
+    <string name="radio_eq_treble">Plus d’aigus</string>
+    <string name="radio_eq_voice">Voix claires</string>
+    <string name="radio_close">Fermer</string>
 </resources>
