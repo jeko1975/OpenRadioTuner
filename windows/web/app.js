@@ -1,0 +1,487 @@
+'use strict';
+const $ = id => document.getElementById(id);
+const el = (tag, props = {}, ...inside) => { const e = Object.assign(document.createElement(tag), props); e.append(...inside); return e; };
+const icon = name => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.innerHTML = `<path d="${ICONS[name]}"/>`; return s; };
+const api = async (name, body = {}) => {
+  const r = await fetch('api/' + name, { method: 'POST', body: JSON.stringify(body) });
+  const v = await r.json();
+  if (!r.ok) throw new Error(v.error);
+  return v;
+};
+
+let common, texts, prefs, home, countries, mutes, country, fx, beat, names;
+/** Testo tradotto, coi segnaposto di Android: %1$s, %2$d. */
+const T = (key, ...v) => (texts[key] ?? key).replace(/%(\d)\$[sd]/g, (_, i) => v[i - 1]);
+const countryName = c => c ? names.of(c) : T('world');
+const day = t => new Date(t * 1000).toLocaleDateString(document.documentElement.lang, { day: 'numeric', month: 'numeric' });
+const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+// ---- suono ----
+
+const audio = $('audio');
+/** state: off, connecting, playing, paused, failed. from: secondo del flusso da cui e' partito l'elemento audio. */
+const now = { state: 'off', station: null, song: '', stream: 0, from: 0, info: null, live: null, queue: [] };
+const on = () => now.state === 'playing' || now.state === 'connecting';
+const position = () => now.from + (audio.currentTime || 0);
+/** Quanto si e' indietro: il tempo passato meno il suono sentito, da quando si era in diretta. */
+function lag() {
+  if (!now.live || !now.info?.shift) return 0;
+  const l = Math.min((performance.now() / 1000 - now.live.time) - (position() - now.live.at), now.info.head - position());
+  return l < 3 ? 0 : l;
+}
+
+function sound() {
+  // Il browser vuole un gesto prima di far suonare: qui si arriva sempre da un clic o da un tasto.
+  if (!beat) { try { beat = new RealBeat(audio); beat.gain.gain.value = loud; audio.volume = 1; fx.beat = beat; } catch (e) { console.warn(e); } }
+  beat?.context.resume();
+}
+
+let turn = 0;
+async function play(station, queue) {
+  if (queue) now.queue = queue.slice(0, 5000);
+  sound();
+  const n = ++turn;
+  feeding?.abort(); audio.removeAttribute('src'); audio.load();
+  Object.assign(now, { state: 'connecting', station, song: '', info: null, live: null, stream: 0 });
+  paint();
+  try {
+    const { id } = await api('play', { id: station.id });
+    if (n !== turn) return;
+    now.stream = id;
+    open(0);
+    poll();
+  } catch { if (n === turn) { now.state = 'failed'; paint(); } }
+}
+
+function open(from) {
+  now.from = from;
+  feeding?.abort();
+  feeding = new AbortController();
+  audio.removeAttribute('src'); audio.load();
+  feed(`stream?id=${now.stream}&t=${from}&n=${Date.now()}`, feeding.signal).catch(e => { if (e.name !== 'AbortError') again(); });
+}
+
+/**
+ * Una diretta MP3 data all'elemento audio col solo indirizzo, in WebView2 parte dopo quasi 1 MB (un minuto di radio): vista
+ * con la versione 159. Data a pezzi con MediaSource parte subito. Gli altri formati vanno bene con l'indirizzo.
+ */
+let feeding = null;
+async function feed(url, signal) {
+  const r = await fetch(url, { signal });
+  if (!r.ok) throw new Error(r.status);
+  const kind = r.headers.get('content-type');
+  if (kind !== 'audio/mpeg' || !window.MediaSource?.isTypeSupported(kind)) {
+    feeding.abort();
+    audio.src = url;
+    audio.play().catch(() => {}); // se cambia stazione intanto
+    return;
+  }
+  const media = new MediaSource(), reader = r.body.getReader();
+  const source = URL.createObjectURL(media);
+  audio.src = source;
+  audio.play().catch(() => {});
+  await new Promise(ok => media.addEventListener('sourceopen', ok, { once: true }));
+  URL.revokeObjectURL(source);
+  signal.throwIfAborted();
+  const buffer = media.addSourceBuffer(kind);
+  const done = () => new Promise((ok, no) => {
+    buffer.addEventListener('updateend', ok, { once: true });
+    signal.addEventListener('abort', () => no(signal.reason), { once: true });
+  });
+  while (true) {
+    const { value, done: end } = await reader.read();
+    signal.throwIfAborted();
+    if (end) break;
+    buffer.appendBuffer(value);
+    await done();
+    // Il resto lo tiene gia' il server: qui basta poco prima e poco dopo il punto che suona.
+    if (audio.currentTime > 60) { buffer.remove(0, audio.currentTime - 30); await done(); }
+    while (buffer.buffered.length && buffer.buffered.end(buffer.buffered.length - 1) - audio.currentTime > 60) {
+      await new Promise(ok => setTimeout(ok, 1000));
+      signal.throwIfAborted();
+    }
+  }
+  if (media.readyState === 'open') media.endOfStream();
+}
+
+function pause() {
+  if (!on()) return;
+  if (now.state === 'connecting' || !now.info?.shift) { turn++; api('stop'); feeding?.abort(); audio.removeAttribute('src'); audio.load(); now.stream = 0; }
+  else { audio.pause(); api('pause', { on: true }); }
+  now.state = 'paused';
+  paint();
+}
+
+async function resume() {
+  if (on()) return;
+  if (now.state === 'paused' && now.stream) {
+    sound();
+    const full = (await api('now', { t: position() })).stream?.full;
+    if (!full) {
+      now.state = 'playing';
+      await api('pause', { on: false });
+      audio.play().catch(() => {});
+      return paint();
+    }
+  }
+  const s = now.station || prefs.last || prefs.favorites[0];
+  if (s) play(s, now.queue.length ? null : prefs.favorites);
+}
+const toggle = () => on() ? pause() : resume();
+
+/** Avanti e indietro: fra le preferite se e' una preferita, se no nell'elenco da cui viene. Le mute si saltano. */
+function step(by) {
+  const s = now.station || prefs.last, fav = prefs.favorites;
+  let list = fav.length > 1 && (!now.queue.length || fav.some(f => f.id === s?.id)) ? fav : now.queue.length ? now.queue : fav;
+  list = list.filter(x => x.id === s?.id || !mutes[x.id]);
+  if (!list.length) return;
+  const i = list.findIndex(x => x.id === s?.id);
+  const to = i < 0 ? (by > 0 ? list[0] : list.at(-1)) : list[mod(i + by, list.length)];
+  if (to.id !== s?.id || !on()) play(to, list);
+}
+
+async function rewind() {
+  if (!now.info?.shift || !now.stream || now.state === 'connecting') return;
+  sound();
+  if (now.state === 'paused') { await api('pause', { on: false }); now.state = 'playing'; }
+  open(Math.max(position() - 30, now.info.first));
+  paint();
+}
+async function goLive() {
+  const behind = lag();
+  if (!behind) return;
+  if (now.info.full || now.state === 'paused' && behind > now.info.head - position() - 1) return play(now.station);
+  sound();
+  if (now.state === 'paused') { await api('pause', { on: false }); now.state = 'playing'; }
+  open(position() + behind);
+  now.live = null;
+  paint();
+}
+
+audio.addEventListener('playing', () => {
+  if (now.state === 'paused') return;
+  now.state = 'playing';
+  now.live ??= { time: performance.now() / 1000, at: position() };
+  paint();
+});
+audio.addEventListener('waiting', () => { if (now.state === 'playing') { now.state = 'connecting'; paint(); } });
+for (const e of ['error', 'ended']) audio.addEventListener(e, () => { if (audio.getAttribute('src')) again(); });
+function again() {
+  if (!on() || now.info?.state === 'failed') return;
+  // Il filo che scarica riprova da solo: qui si riattacca la pagina a quello che c'e'.
+  now.state = 'connecting'; now.live = null; paint();
+  const id = now.stream, at = position();
+  setTimeout(() => { if (now.stream === id && on()) open(at); }, 1000);
+}
+
+let checkSeen = null, polling = false;
+async function poll() {
+  if (polling) return;
+  polling = true;
+  try {
+    const { stream, check } = await api('now', { t: position() });
+    if (stream && stream.id === now.stream) {
+      now.info = stream;
+      if (on()) now.song = stream.song;
+      if (stream.state === 'failed' && on()) { now.state = 'failed'; now.song = ''; ({ mutes } = await api('state')); drawList(); }
+      if (now.state === 'playing' && mutes[now.station.id]) { delete mutes[now.station.id]; drawList(); }
+    }
+    if (check.running || checkSeen?.running) {
+      if (!check.running) { ({ mutes } = await api('state')); fillTabs(); drawList(); if (check.ended) toast(T('check_done', check.ended.total, check.ended.mute)); }
+      checkSeen = check;
+    }
+    paint();
+  } finally { polling = false; }
+}
+setInterval(() => { if (on() || now.state === 'paused' || checkSeen?.running) poll().catch(() => {}); }, 1000);
+
+// ---- lettore ----
+
+function status() {
+  const s = now.state;
+  if (s === 'off') return '';
+  if (s === 'connecting') return T('connecting');
+  if (s === 'failed') return T(navigator.onLine ? 'not_answering' : 'no_network');
+  if (s === 'paused') return T(now.stream && now.info?.shift && !now.info.full ? 'held' : 'paused');
+  const behind = lag();
+  return [behind ? '−' + clock(behind) : '', now.song || (behind ? '' : T('on_air'))].filter(Boolean).join(' · ');
+}
+
+const logos = new Map();
+/** Il logo gia' aperto, per il disegno; null finche' non arriva o se non c'e'. */
+function logoOf(s) {
+  if (!s) return null;
+  if (!logos.has(s.id)) {
+    logos.set(s.id, null);
+    const i = new Image();
+    i.onload = () => { if (i.naturalWidth) { logos.set(s.id, i); paint(); } };
+    i.src = 'logo/' + s.id;
+  }
+  return logos.get(s.id);
+}
+function art(box, s) {
+  box.replaceChildren(s ? initials(s.name) : '');
+  box.style.background = s ? colorOf(s.name) : '#2A313C';
+  if (s && (s.logo || s.site)) { const i = el('img', { loading: 'lazy', alt: '', src: 'logo/' + s.id }); i.onerror = () => i.remove(); i.onload = () => i.classList.add('on'); box.append(i); }
+}
+
+let artOf = null, played = null;
+function paint() {
+  const s = now.station || prefs.last, text = s ? status() : T('pick'), fav = s && prefs.favorites.some(f => f.id === s.id);
+  $('name').textContent = s?.name ?? 'OpenRadioTuner';
+  $('song').textContent = text;
+  $('song').classList.toggle('bad', now.state === 'failed');
+  if (artOf !== (s?.id ?? '')) { artOf = s?.id ?? ''; art($('art'), s); }
+  $('art').hidden = style().logo || !s;
+  fx.set(s?.name ?? '', now.state === 'playing', text, logoOf(s));
+  set($('play'), on() ? 'pause' : 'play', T(on() ? 'pause' : 'play'));
+  set($('star'), fav ? 'star' : 'empty', T('star')); $('star').classList.toggle('on', !!fav); $('star').hidden = !s;
+  $('back').disabled = !(now.stream && now.info?.shift && (now.state === 'playing' || now.state === 'paused'));
+  $('live').disabled = !lag(); $('live').classList.toggle('on', !!lag());
+  if (checkSeen) $('country').textContent = countryLabel();
+  const line = $('list').querySelector('li.now small');
+  if (line) line.textContent = status();
+  if (played !== now.station?.id) { played = now.station?.id; markNow(); }
+  if ('mediaSession' in navigator && s && now.state !== 'off') {
+    const title = now.song || s.name, artist = now.song ? s.name : 'OpenRadioTuner', key = title + '|' + artist;
+    if (paint.key !== key) { paint.key = key; navigator.mediaSession.metadata = new MediaMetadata({ title, artist, artwork: logoOf(s) ? [{ src: new URL('logo/' + s.id, location.href).href }] : [] }); }
+    navigator.mediaSession.playbackState = on() ? 'playing' : 'paused';
+  }
+}
+function set(b, i, label) { if (b.dataset.shown !== i) { b.dataset.shown = i; b.replaceChildren(icon(i)); } b.title = label; b.setAttribute('aria-label', label); }
+
+// ---- elenco ----
+
+const style = () => common.styles.find(x => x.id === prefs.style) ?? common.styles[0];
+let lists = null, tab = 'popular', shown = [], asked = 0;
+const plainKey = s => s.normalize('NFD').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+
+async function load(update = false) {
+  const n = ++asked, c = country;
+  fillNations();
+  $('country').textContent = countryLabel();
+  if (tab !== 'favorites') show([], T('loading')); else pick();
+  try {
+    const l = await api('list', { country: c, update });
+    if (n !== asked) return;
+    lists = l;
+    fillTabs();
+    $('search').placeholder = T('search_hint', l.stations.length);
+    pick();
+  } catch {
+    if (n !== asked) return;
+    lists = null; fillTabs();
+    if (tab !== 'favorites') show([], T('no_list'), () => load());
+  }
+}
+
+function pick() {
+  const l = lists, text = $('search').value.trim();
+  if (text) return search(text);
+  if (tab === 'favorites') return show(prefs.favorites, prefs.favorites.length ? null : T('no_favorites'));
+  if (!l) return;
+  const all = l.stations;
+  if (tab === 'mute' && !all.some(s => mutes[s.id]) || tab.startsWith('g_') && !l.genres[tab.slice(2)]) { tab = 'popular'; fillTabs(); }
+  show(tab === 'popular' ? all.slice(0, 50) : tab === 'mute' ? all.filter(s => mutes[s.id])
+    : tab === 'all' ? all.map(s => [plainKey(s.name), s]).sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0).map(x => x[1])
+    : l.genres[tab.slice(2)].map(i => all[i]));
+}
+
+async function search(text) {
+  const n = ++asked;
+  try {
+    const found = await api('search', { text });
+    if (n === asked) show(found, found.length ? null : T('none'));
+  } catch { if (n === asked) show([], T('no_list'), pick); }
+}
+
+function show(list, message = null, click = null) {
+  const top = list[0]?.id !== shown[0]?.id;
+  shown = list;
+  $('note').hidden = !message; $('note').textContent = message ?? '';
+  $('note').onclick = click; $('note').classList.toggle('click', !!click);
+  drawList();
+  if (top) $('list').scrollTop = 0;
+}
+
+function drawList() {
+  const fav = new Set(prefs.favorites.map(f => f.id));
+  $('list').replaceChildren(...shown.map((s, i) => {
+    const muted = mutes[s.id], a = el('div', { className: 'art' }), star = el('button', { className: 'icon star' });
+    art(a, s);
+    set(star, fav.has(s.id) ? 'star' : 'empty', T('star')); star.classList.toggle('on', fav.has(s.id));
+    star.onclick = e => { e.stopPropagation(); favorite(s); };
+    const from = s.country && s.country !== country ? countryName(s.country) : '';
+    const sub = muted ? T('mute_since', day(muted)) : [from, s.place, [s.codec === 'UNKNOWN' ? '' : s.codec, s.bitrate ? s.bitrate + 'k' : ''].filter(Boolean).join(' ')].filter(Boolean).join(' · ');
+    const li = el('li', { tabIndex: 0, className: muted ? 'mute' : '' }, a, el('div', {}, el('b', { textContent: s.name }), el('small', { textContent: sub })), star);
+    li.dataset.id = s.id; li.dataset.sub = sub;
+    li.onclick = () => play(s, shown);
+    li.onkeydown = e => { if (e.key === 'Enter' && e.target === li) play(s, shown); };
+    if (tab === 'favorites' && !$('search').value.trim()) movable(li, i);
+    return li;
+  }));
+  markNow();
+}
+function markNow() {
+  for (const li of $('list').children) {
+    const is = now.state !== 'off' && li.dataset.id === now.station?.id;
+    if (li.classList.contains('now') !== is) { li.classList.toggle('now', is); li.querySelector('small').textContent = is ? status() : li.dataset.sub; }
+  }
+}
+
+/** Le preferite si riordinano trascinandole. */
+function movable(li, i) {
+  li.draggable = true;
+  li.ondragstart = e => e.dataTransfer.setData('text/plain', i);
+  li.ondragover = e => e.preventDefault();
+  li.ondrop = async e => {
+    e.preventDefault();
+    const from = Number(e.dataTransfer.getData('text/plain')), ids = prefs.favorites.map(f => f.id);
+    ids.splice(i, 0, ...ids.splice(from, 1));
+    prefs.favorites = await api('order', { ids });
+    pick();
+  };
+}
+
+async function favorite(s) {
+  prefs.favorites = await api('favorite', { id: s.id });
+  if (tab === 'favorites') pick(); else drawList();
+  paint();
+}
+
+function chip(label, isOn, click) { const b = el('button', { textContent: label, onclick: click }); b.classList.toggle('on', isOn); return b; }
+function fillTabs() {
+  const genres = lists ? common.genres.filter(g => lists.genres[g.id]).map(g => ['g_' + g.id, T(g.label)]) : [];
+  const all = [['favorites', T('favorites')], ['popular', T('popular')], ...genres, ['all', T('all')]];
+  if (lists?.stations.some(s => mutes[s.id])) all.push(['mute', T('mute')]);
+  $('tabs').replaceChildren(...all.map(([id, label]) => chip(label, id === tab && !$('search').value.trim(), () => {
+    tab = id; $('search').value = ''; asked++;
+    api('save', { tab });
+    fillTabs();
+    if (lists) pick(); else load();
+  })));
+}
+function fillNations() {
+  $('nations').replaceChildren(...(countries.length > 1 ? countries.map(c => chip(countryName(c), c === country, () => { country = c; lists = null; api('save', { country }); load(); })) : []));
+}
+const countryLabel = () => (checkSeen?.running ? `${Math.floor(checkSeen.done * 100 / checkSeen.total)}%` : countries.length > 1 ? T('country') : countryName(country));
+
+// ---- impostazioni ----
+
+const dialog = $('dialog');
+function openDialog(title, ...inside) { dialog.replaceChildren(el('h2', { textContent: title }), ...inside); if (!dialog.open) dialog.showModal(); }
+const button = (label, onclick, className = '') => el('button', { textContent: label, onclick, className });
+const end = (...b) => el('div', { className: 'end' }, ...b);
+const closing = f => () => { dialog.close(); f?.(); };
+dialog.onclick = e => { if (e.target === dialog) dialog.close(); };
+
+function toast(text) { $('toast').textContent = text; $('toast').classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => $('toast').classList.remove('on'), 5000); }
+
+function settings() {
+  openDialog(T('settings'), el('div', { className: 'rows' },
+    button(`${T('set_tuner')}: ${T('s_' + style().id)}`, chooseStyle),
+    button(`${T('country')}: ${countries.map(countryName).join(', ')}`, chooseCountries),
+    button(T('update') + (lists ? ` (${T('list_of', day(lists.date))})` : ''), closing(updateLists)),
+    checkSeen?.running ? button(`${T('check_stop')} · ${T('check_running', checkSeen.done, checkSeen.total, checkSeen.mute)}`, closing(() => api('check'))) : button(T('check'), chooseCheck)),
+    end(button(T('close'), closing())));
+}
+
+function chooseStyle() {
+  openDialog(T('set_tuner'), el('div', { className: 'styles' }, ...common.styles.map(s => {
+    const c = el('canvas'), b = el('button', { onclick: closing(async () => { await save({ style: s.id }); dress(); }) }, c, el('b', { textContent: T('s_' + s.id) }), el('small', { textContent: T(`s_${s.id}_hint`) }));
+    b.style.background = s.back; b.style.color = s.accent; b.classList.toggle('on', s === style());
+    new Fx(c, s, fakeBeat).set('Radio', true, '', null);
+    return b;
+  })), end(button(T('cancel'), closing())));
+}
+
+function chooseCountries() {
+  const main = ['IT', 'GB', 'US', 'FR', 'DE', 'ES'], sort = new Intl.Collator(document.documentElement.lang).compare;
+  const rows = [['', T('country_auto', countryName(home))], ...main.map(c => [c, countryName(c)]), ['*', T('world')],
+    ...common.countries.filter(c => !main.includes(c)).map(c => [c, countryName(c)]).sort((a, b) => sort(a[1], b[1]))];
+  const boxes = rows.map(([c, name]) => { const i = el('input', { type: 'checkbox', value: c, checked: prefs.countries.includes(c) }); return el('label', {}, i, name); });
+  openDialog(T('country'), el('div', { className: 'checks' }, ...boxes), end(button(T('cancel'), closing()), button(T('ok'), closing(async () => {
+    const chosen = boxes.map(b => b.firstChild).filter(i => i.checked).map(i => i.value);
+    await save({ countries: chosen.length ? chosen : [''] });
+    if (!countries.includes(country)) country = countries[0];
+    lists = null;
+    load();
+  }), 'strong')));
+}
+
+async function updateLists() {
+  toast(T('loading'));
+  const lines = [];
+  for (const c of countries) {
+    try { const l = await api('list', { country: c, update: true }); lines.push(T('updated', countryName(c), l.stations.length)); } catch { lines.push(`${countryName(c)}: ${T('no_update')}`); }
+  }
+  toast(lines.join('\n'));
+  load();
+}
+
+async function chooseCheck() {
+  let n;
+  try { n = await api('check', {}); } catch { return toast(T('no_update')); }
+  const go = start => closing(async () => { await api('check', { start }); checkSeen = { running: true, done: 0, total: n.all, mute: 0 }; paint(); });
+  openDialog(T('check'), el('p', { textContent: T('check_text', n.all, countries.map(countryName).join(', '), Math.max(1, Math.round(n.all * 0.15))) }),
+    end(...(n.mute ? [button(T('check_mute', n.mute), go('mute'))] : []), button(T('cancel'), closing()), button(T('check_start'), go('all'), 'strong')));
+}
+
+async function save(what) { const s = await api('save', what); prefs = s.prefs; countries = s.countries; }
+
+function dress() {
+  const s = style();
+  document.documentElement.style.setProperty('--accent', s.accent);
+  document.documentElement.style.setProperty('--back', s.back);
+  fx.style = s; fx.wake();
+  paint();
+}
+
+// ---- comandi ----
+
+let loud = 1, silent = false;
+function volume(v, muted = false) {
+  loud = muted ? 0 : v * v; // all'orecchio e' piu' graduale cosi'
+  silent = muted;
+  if (beat) beat.gain.gain.value = loud; else audio.volume = loud;
+  $('volume').value = v;
+  set($('silence'), muted || !v ? 'silent' : 'volume', T('mute_audio'));
+}
+$('volume').oninput = e => { const v = Number(e.target.value); volume(v); clearTimeout(volume.t); volume.t = setTimeout(() => save({ volume: v }), 500); };
+$('silence').onclick = () => volume(Number($('volume').value), !silent);
+$('play').onclick = toggle; $('next').onclick = () => step(1); $('previous').onclick = () => step(-1);
+$('back').onclick = rewind; $('live').onclick = goLive;
+$('star').onclick = () => favorite(now.station || prefs.last);
+$('settings').onclick = settings; $('country').onclick = chooseCountries;
+$('search').oninput = () => { clearTimeout(search.t); search.t = setTimeout(() => { fillTabs(); if (!lists && !$('search').value.trim()) load(); else pick(); }, 250); };
+addEventListener('keydown', e => {
+  if (dialog.open || e.ctrlKey && e.key !== 'f' || e.altKey) return;
+  if (e.key === 'f' && e.ctrlKey) { e.preventDefault(); $('search').focus(); $('search').select(); }
+  else if (e.target.tagName === 'INPUT') { if (e.key === 'Escape') { $('search').value = ''; $('search').oninput(); e.target.blur(); } }
+  else if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); toggle(); }
+  else if (e.key === 'ArrowRight') step(1);
+  else if (e.key === 'ArrowLeft') step(-1);
+});
+addEventListener('contextmenu', e => { if (e.target.tagName !== 'INPUT') e.preventDefault(); });
+if ('mediaSession' in navigator) for (const [k, f] of [['play', resume], ['pause', pause], ['stop', pause], ['nexttrack', () => step(1)], ['previoustrack', () => step(-1)], ['seekbackward', rewind]])
+  try { navigator.mediaSession.setActionHandler(k, f); } catch { /* non c'e' su questa versione */ }
+
+(async () => {
+  common = await (await fetch('comuni.json')).json();
+  const s = await api('state');
+  ({ prefs, home, countries, mutes } = s);
+  texts = common.texts[s.lang];
+  document.documentElement.lang = s.lang;
+  names = new Intl.DisplayNames([s.lang], { type: 'region' });
+  for (const b of document.querySelectorAll('[data-i]')) b.prepend(icon(b.dataset.i));
+  for (const b of document.querySelectorAll('[data-t]')) { b.title = T(b.dataset.t); b.setAttribute('aria-label', b.title); }
+  $('live').textContent = T('live'); $('volume').title = T('volume'); $('volume').setAttribute('aria-label', T('volume'));
+  country = countries.includes(prefs.country) ? prefs.country : countries[0];
+  tab = prefs.tab ?? (prefs.favorites.length ? 'favorites' : 'popular');
+  now.queue = prefs.favorites;
+  fx = new Fx($('fx'), style(), fakeBeat);
+  volume(prefs.volume);
+  dress();
+  fillTabs();
+  load();
+})();

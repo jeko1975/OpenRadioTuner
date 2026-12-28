@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>OpenRadioTuner</title>
+<link rel="icon" href="icona.svg">
+<link rel="stylesheet" href="stile.css">
+</head>
+<body>
+<main>
+  <section id="player">
+    <canvas id="fx"></canvas>
+    <div id="titles">
+      <div class="art" id="art"></div>
+      <div><h1 id="name"></h1><p id="song" aria-live="polite"></p></div>
+      <button id="star" class="icon" data-t="star"></button>
+    </div>
+    <div id="controls">
+      <button id="previous" data-t="previous" data-i="previous"></button>
+      <button id="play" class="strong" data-t="play" data-i="play"></button>
+      <button id="next" data-t="next" data-i="next"></button>
+    </div>
+    <div id="shift">
+      <button id="back" data-t="back30" data-i="back"></button>
+      <button id="live"></button>
+    </div>
+    <label id="loud"><button id="silence" class="icon" data-t="mute_audio" data-i="volume"></button><input id="volume" type="range" min="0" max="1" step="0.01"></label>
+  </section>
+  <section id="stations">
+    <nav id="nations"></nav>
+    <div id="bar">
+      <button id="settings" class="chip icon" data-t="settings" data-i="settings"></button>
+      <button id="country" class="chip" data-t="country"></button>
+      <div class="field"><span data-i="search"></span><input id="search" type="search" spellcheck="false"></div>
+    </div>
+    <nav id="tabs"></nav>
+    <p id="note" hidden></p>
+    <ol id="list"></ol>
+  </section>
+</main>
+<dialog id="dialog"></dialog>
+<div id="toast" role="status"></div>
+<audio id="audio"></audio>
+<script src="stili.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,167 @@
+"""Prove senza rete: regole dell'elenco, pezzi di suono, HLS, titoli, server."""
+import json
+import sys
+import tempfile
+import threading
+import unittest
+import urllib.error
+import urllib.request
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
+
+HERE = Path(__file__).parent.parent
+sys.path.insert(0, str(HERE))
+import elenco  # noqa: E402
+import flusso  # noqa: E402
+import server  # noqa: E402
+
+COMMON = json.loads((HERE / "web/comuni.json").read_text(encoding="utf-8"))
+
+
+def station(name, tags="", site="", **k):
+    return dict(id=name, name=name, url="http://x/", hls=False, logo="", country="IT", place="", codec="MP3", bitrate=128, tags=tags, site=site) | k
+
+
+def mp3(n, kbit=9):  # MPEG1 layer 3, 128 kbit/s, 44,1 kHz: 417 byte
+    return (b"\xff\xfb" + bytes([kbit << 4, 0]) + b"\x11" * 413) * n
+
+
+def adts(n, size=200):
+    return (bytes([0xFF, 0xF1, 0x50, 0x80 | size >> 11, size >> 3 & 255, (size & 7) << 5 | 0x1F, 0xFC]) + b"\x22" * (size - 7)) * n
+
+
+class Rules(unittest.TestCase):
+    def test_doubles_are_merged(self):
+        row = lambda i, n, **k: dict(stationuuid=i, name=n, url_resolved="http://a/" + i, countrycode="IT", **k)
+        got = list(elenco.parse([row("1", "Radio  Uno", tags="pop"), row("2", "radio uno", tags="rock", favicon="https://l/x.png"), row("3", "x", url_resolved="") if 0 else dict(stationuuid="3", name="X", url="ftp://no")]).values())
+        self.assertEqual([("Radio Uno", "pop,rock", "https://l/x.png")], [(s["name"], s["tags"], s["logo"]) for s in got])
+
+    def test_genres(self):
+        g = elenco.Genres(COMMON)
+        self.assertEqual({"POP"}, g.of(station("Radio Deejay")))
+        self.assertEqual({"ROCK", "OLDIES"}, g.of(station("Rock 80s")))
+        self.assertEqual(set(), g.of(station("Radio 90.5 FM")))
+        got = g.sort([station("Norba", "jazz", "norba.it"), station("Altra", "", "norba.it"), station("Boh")])
+        self.assertEqual({"JAZZ": [0, 1], "OTHER": [2]}, got)
+
+    def test_search(self):
+        l = [station("Megaradio Italia"), station("Radio Italia"), station("Radio Italia Anni 60"), station("Uno", place="Italia")]
+        self.assertEqual(["Radio Italia", "Radio Italia Anni 60", "Megaradio Italia", "Uno"], [s["name"] for s in elenco.search(l, "italia")])
+
+    def test_icons_and_pictures(self):
+        page = '<link rel="icon" href="/a.png" sizes="32x32"><LINK rel=apple-touch-icon href=b.png><link rel="mask-icon" href="c.svg">'
+        self.assertEqual(["https://s.it/b.png", "https://s.it/a.png", "https://s.it/favicon.ico"], elenco.icons(page, "https://s.it/"))
+        self.assertIsNone(elenco.picture(b"<!doctype html><html><svg>"))
+
+
+class Sound(unittest.TestCase):
+    def test_mp3_time(self):
+        f = flusso.Frames()
+        data = b"\xff\xfbrumore" + mp3(100)
+        for i in range(0, len(data), 333):
+            f.feed(data[i:i + 333])
+        self.assertEqual("audio/mpeg", f.kind)
+        self.assertAlmostEqual(100 * 1152 / 44100, f.time, delta=0.06)
+        self.assertEqual(8, f.index[0][1])
+
+    def test_aac_time(self):
+        f = flusso.Frames()
+        f.feed(adts(100))
+        self.assertEqual("audio/aac", f.kind)
+        self.assertAlmostEqual(100 * 1024 / 44100, f.time, delta=0.05)
+
+    def test_titles(self):
+        self.assertEqual("L'estate", flusso.icy_title(b"StreamTitle='L'estate';StreamUrl='';\0\0"))
+        self.assertEqual("Perch\u00e9", flusso.icy_title("StreamTitle='Perch\u00e9';".encode("latin-1")))
+        self.assertEqual("A - B", flusso.song(' x text="A  -  B" y '))
+        self.assertEqual("", flusso.song(" - "))
+
+    def test_playlists(self):
+        master = '#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=64000\na.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=128000,CODECS="mp4a,x"\nb.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=3000000\nv.m3u8'
+        self.assertEqual("http://h/d/b.m3u8", flusso.Playlist(master, "http://h/d/m.m3u8").variant)
+        p = flusso.Playlist("#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXT-X-MEDIA-SEQUENCE:7\n#EXTINF:4,\ns7.aac\n#EXTINF:4,\ns8.aac", "http://h/d/b.m3u8")
+        self.assertEqual([(7, "http://h/d/s7.aac"), (8, "http://h/d/s8.aac")], p.parts)
+        self.assertIsNone(p.variant)
+
+    def test_transport(self):
+        def packet(pid, first, d):
+            head = bytes([0x47, (0x40 if first else 0) | pid >> 8, pid & 255])
+            pad = 184 - len(d)
+            return head + (b"\x10" + d if not pad else b"\x30" + bytes([pad - 1]) + (b"\0" + b"\xff" * (pad - 2) if pad > 1 else b"") + d)
+        pat = b"\0\0\xb0\x0d\0\1\xc1\0\0" + b"\0\1\xe1\0" + b"crc!"
+        pmt = b"\0\2\xb0\x12\0\1\xc1\0\0\xe1\1\xf0\0" + b"\x0f\xe1\1\xf0\0" + b"crc!"
+        sound = adts(1, 300)
+        ts = packet(0, True, pat) + packet(256, True, pmt) + packet(257, True, b"\0\0\1\xc0\0\0\x80\x80\5" + b"t" * 5 + sound[:170]) + packet(257, False, sound[170:])
+        self.assertEqual(sound, flusso.Transport().audio_of(ts))
+
+
+class FakeRadio(BaseHTTPRequestHandler):
+    """Una radio finta alla vecchia maniera (ICY), che cade a ogni collegamento."""
+    calls = 0
+
+    def do_GET(self):
+        FakeRadio.calls += 1
+        self.wfile.write(b"ICY 200 OK\r\nContent-Type: audio/mpeg\r\nicy-metaint: 4170\r\n\r\n")
+        title = b"StreamTitle='Brano %d';" % FakeRadio.calls
+        title += b"\0" * (-len(title) % 16)
+        for _ in range(10):
+            self.wfile.write(mp3(10) + bytes([len(title) // 16]) + title)
+
+    def log_message(self, *a):
+        pass
+
+
+class Live(unittest.TestCase):
+    def setUp(self):
+        self.radio = HTTPServer(("127.0.0.1", 0), FakeRadio)
+        threading.Thread(target=self.radio.serve_forever, daemon=True).start()
+        self.url = f"http://127.0.0.1:{self.radio.server_port}/"
+
+    def tearDown(self):
+        self.radio.shutdown()
+        self.radio.server_close()
+
+    def test_falls_and_goes_on(self):
+        s = flusso.Stream(station("Finta", url=self.url))
+        got = b""
+        for part in s.read(0):
+            got += part
+            if len(got) >= 150 * 417:  # piu' di un collegamento
+                break
+        s.close()
+        self.assertEqual(mp3(150), got[:150 * 417])  # niente titoli in mezzo al suono
+        self.assertEqual("Brano 1", s.titles[0][1])
+        self.assertEqual("playing", s.state)
+
+    def test_server_needs_the_key(self):
+        with tempfile.TemporaryDirectory() as d:
+            r = server.Radio(d, HERE / "web", "it", "IT")
+            r.directory.remember([station("Finta", url=self.url)])
+            s = server.start(r)
+
+            def call(path, body=None, **headers):
+                q = urllib.request.Request(path, data=body and json.dumps(body).encode(), headers=headers)
+                with urllib.request.urlopen(q, timeout=10) as a:
+                    return a.headers["Content-Type"], a.read(2000)
+            try:
+                self.assertIn(b"OpenRadioTuner", call(s.url)[1])
+                for bad in (f"http://{s.host}/", f"http://{s.host}/no/", s.url + "..%2fserver.py", s.url + "logo/niente"):
+                    with self.assertRaises(urllib.error.HTTPError) as e:
+                        call(bad)
+                    e.exception.close()
+                with self.assertRaises(urllib.error.HTTPError) as e:
+                    call(s.url, Host="sito.cattivo")
+                e.exception.close()
+                sid = json.loads(call(s.url + "api/play", {"id": "Finta"})[1])["id"]
+                kind, sound = call(f"{s.url}stream?id={sid}&t=0")
+                self.assertEqual(("audio/mpeg", mp3(10)[:2000]), (kind, sound))
+                self.assertEqual(["Finta"], [f["name"] for f in json.loads(call(s.url + "api/favorite", {"id": "Finta"})[1])])
+                self.assertEqual("Finta", json.loads((Path(d) / "preferenze.json").read_text(encoding="utf-8"))["last"]["name"])
+            finally:
+                r.api_stop({})
+                s.shutdown()
+                s.server_close()
+
+
+if __name__ == "__main__":
+    unittest.main()
