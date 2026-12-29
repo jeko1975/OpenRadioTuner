@@ -281,14 +281,14 @@ class Fx {
         break;
       }
       case 'kitt': {
-        const rows = 9, cw = Math.min(34, w * 0.2), hh = (h - 6) / rows;
-        // La colonna in mezzo e' sempre la piu' alta, come nel telefilm.
+        const rows = 9, cw = Math.min(30, w * 0.13), hh = (h - 6) / rows;
+        // Cinque colonne: quella in mezzo e' sempre la piu' alta, ai lati calano.
         const loud = Math.min(1, Math.max(shown.left, shown.right) * 0.4 + Math.max(...B) * 0.3 + bass * 0.5);
-        for (const q of [-1, 0, 1]) {
-          const v = loud * (q ? 0.62 : 1) * lev;
+        for (const q of [-2, -1, 0, 1, 2]) {
+          const v = loud * (1 - 0.27 * Math.abs(q)) * lev;
           for (let i = 0; i < rows; i++) {
             const far = Math.abs(i - 4) / 5;
-            this.box(m - cw / 2 + q * (cw + 7), 3 + i * hh, cw, hh - 3, 1.5, far < v * 1.05 || i === 4 && lev > 0.1 ? a : '#3A0F0C');
+            this.box(m - cw / 2 + q * (cw + Math.min(7, cw * 0.22)), 3 + i * hh, cw, hh - 3, 1.5, far < v * 1.05 || i === 4 && lev > 0.1 ? a : '#3A0F0C');
           }
         }
         break;

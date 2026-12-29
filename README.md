@@ -23,7 +23,8 @@ It needs an internet connection: it is not an FM or DAB receiver.
 <img src="docs/telefono.png" height="330" alt="OpenRadioTuner, Android: popular stations with the player bar, full player with the turntable, equalizer, 80s car stereo style"> <img src="docs/auto.png" height="330" alt="Popular stations on the Android Auto screen">
 
 Android 8 or later. In the car it is a music app: browse favourites, popular stations and genres from the car screen, use the steering wheel
-buttons, or ask the assistant for a station. The bar at the bottom opens the full player, with the animated style and the equalizer. The twelve styles are on the phone: Android Auto draws music apps its own way.
+buttons, or ask the assistant for a station. The bar at the bottom opens the full player, with the animated style and the equalizer; with the phone on
+its side, and on tablets, the style also shows large next to the stations. The twelve styles are on the phone: Android Auto draws music apps its own way.
 
 Android Auto hides apps that do not come from the Play Store. To see it: Android Auto settings → tap *Version* ten times → ⋮ → *Developer
 settings* → *Unknown sources*, then enable it in *Customize launcher*. On some phones this is not enough: `tools/installa.ps1` installs it from the PC declaring the Play Store as its source.

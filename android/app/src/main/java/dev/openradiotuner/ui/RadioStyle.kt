@@ -140,7 +140,13 @@ internal class RadioFxView(context: Context, private val style: RadioStyle.Style
         c.save()
         c.scale(d, d)
         p.alpha = 255
-        draw(c, width / d, height / d, t)
+        // In grande si disegna in scala, cosi' tratti e scritte crescono col resto; troppo alto, si sta in mezzo.
+        val w = width / d
+        val tall = min(height / d, w * (TALL[style.id] ?: 0.95f))
+        val z = min(w / 340, tall / 200).coerceIn(1f, 5f)
+        c.translate(0f, (height / d - tall) / 2)
+        c.scale(z, z)
+        draw(c, w / z, tall / z, t)
         c.restore()
     }
 
@@ -314,8 +320,9 @@ internal class RadioFxView(context: Context, private val style: RadioStyle.Style
                 box(c, x, y, bw, bh, 7f, 0xFFE9E2D0.toInt())
                 box(c, x + bw * 0.07f, y + bh * 0.08f, bw * 0.86f, bh * 0.24f, 3f, a)
                 val label = name.take(18)
-                p.textSize = 12f; p.typeface = Typeface.DEFAULT_BOLD
-                write(c, label, m, y + bh * 0.24f, min(12f, 12f * bw * 0.8f / max(1f, p.measureText(label))), 0xFF5A2438.toInt())
+                val size = max(12f, bh * 0.1f)
+                p.textSize = size; p.typeface = Typeface.DEFAULT_BOLD
+                write(c, label, m, y + bh * 0.24f, min(size, size * bw * 0.8f / max(1f, p.measureText(label))), 0xFF5A2438.toInt())
                 box(c, x + bw * 0.14f, y + bh * 0.4f, bw * 0.72f, bh * 0.42f, bh * 0.21f, 0xFF2A2A33.toInt())
                 for (s in intArrayOf(-1, 1)) {
                     val ox = m + s * bw * 0.2f
@@ -385,15 +392,15 @@ internal class RadioFxView(context: Context, private val style: RadioStyle.Style
             }
             "kitt" -> {
                 val rows = 9
-                val cw = min(34f, w * 0.2f)
+                val cw = min(30f, w * 0.13f)
                 val hh = (h - 6) / rows
-                // La colonna in mezzo e' sempre la piu' alta, come nel telefilm.
+                // Cinque colonne: quella in mezzo e' sempre la piu' alta, ai lati calano.
                 val loud = (max(shown.left, shown.right) * 0.4f + shown.bands.max() * 0.3f + bass * 0.5f).coerceAtMost(1f)
-                for (q in -1..1) {
-                    val v = loud * (if (q == 0) 1f else 0.62f) * lev
+                for (q in -2..2) {
+                    val v = loud * (1f - 0.27f * abs(q)) * lev
                     for (i in 0 until rows) {
                         val far = abs(i - rows / 2) / (rows / 2f + 0.5f)
-                        box(c, m - cw / 2 + q * (cw + 7), 3 + i * hh, cw, hh - 3, 1.5f, if (far < v * 1.05f || (i == rows / 2 && lev > 0.1f)) a else 0xFF3A0F0C.toInt())
+                        box(c, m - cw / 2 + q * (cw + min(7f, cw * 0.22f)), 3 + i * hh, cw, hh - 3, 1.5f, if (far < v * 1.05f || (i == rows / 2 && lev > 0.1f)) a else 0xFF3A0F0C.toInt())
                     }
                 }
             }
@@ -401,5 +408,9 @@ internal class RadioFxView(context: Context, private val style: RadioStyle.Style
         }
     }
 
-    private companion object { val MONO: Typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD) }
+    private companion object {
+        val MONO: Typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+        /** Quanto puo' essere alto un disegno rispetto alla larghezza, dove quasi quadrato starebbe male. */
+        val TALL = mapOf("eighties" to 0.6f, "scope" to 0.75f, "bars" to 0.8f)
+    }
 }

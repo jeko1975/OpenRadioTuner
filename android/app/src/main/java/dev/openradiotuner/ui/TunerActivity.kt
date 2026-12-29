@@ -65,6 +65,12 @@ class TunerActivity : Activity() {
     /** La pagina grande del lettore, finche' e' aperta: col disegno dello stile. */
     private var full: Playing? = null
     private var fx: RadioFxView? = null
+    /** Dove e' largo: lo stile in grande a destra delle stazioni, col nome sotto, e in piccolo nella barra. */
+    private var hero: Playing? = null
+    private var heroFx: RadioFxView? = null
+    private var smallFx: RadioFxView? = null
+    /** Larghezza del riquadro di destra in dp, 0 se non c'e'. */
+    private var side = 0
     /** Con «Pausa e torna indietro» acceso ci sono due tasti in piu': cambiandolo si rifa' la pagina. */
     private var shifts = false
     /** Lo stile di adesso: cambiandolo si rifa' la pagina. */
@@ -141,24 +147,33 @@ class TunerActivity : Activity() {
         if (root.width == 0) return
         val w = (root.width - root.paddingLeft - root.paddingRight) / density
         val now = w >= WIDE_DP && root.width > root.height
-        val fit = maxOf(2, ((w - if (now) RAIL_DP + 24 else 24) / 116).toInt())
-        if (now == wide && fit == columns) return
+        val right = if (now && w >= HERO_DP) (w * 0.36f).toInt().coerceIn(230, 640) else 0
+        val free = w - right - if (now) RAIL_DP + 24 else 24
+        val fit = maxOf(2, (free / 116).toInt())
+        if (now == wide && fit == columns && right == side) return
         wide = now
+        side = right
         columns = fit
-        column = dp(((w - if (now) RAIL_DP + 24 else 24) / fit).toInt())
+        column = dp((free / fit).toInt())
         cards = null
         style = RadioStyle.get(this)
         shifts = RadioShift.enabled(this)
         val open = full != null
         full = null
         fx = null
+        hero = null
+        heroFx = null
+        smallFx = null
         val text = if (::field.isInitialized) field.text.toString() else ""
         root.removeAllViews()
         bar = Playing(false)
         val pages = places(now)
         val middle = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            addView(stations(text), LinearLayout.LayoutParams(MATCH, 0, 1f))
+            addView(if (right == 0) stations(text) else LinearLayout(context).apply {
+                addView(stations(text), LinearLayout.LayoutParams(0, MATCH, 1f))
+                addView(heroPanel(), LinearLayout.LayoutParams(dp(right), MATCH).apply { setMargins(0, dp(8), dp(8), dp(4)) })
+            }, LinearLayout.LayoutParams(MATCH, 0, 1f))
             addView(miniPlayer(now), LinearLayout.LayoutParams(MATCH, WRAP).apply { setMargins(dp(8), dp(4), dp(8), dp(if (now) 8 else 2)) })
         }
         root.addView(LinearLayout(this).apply {
@@ -224,6 +239,36 @@ class TunerActivity : Activity() {
         }
     }
 
+    /** Lo stile in grande accanto alle stazioni. Un tocco apre il lettore, il pulsante (se c'e' altezza) sceglie un altro stile. */
+    private fun heroPanel() = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        background = RadioUi.back(context, style)
+        setPadding(dp(14), dp(12), dp(14), dp(12))
+        contentDescription = getString(R.string.radio_name)
+        setOnClickListener { openPlayer() }
+        val p = Playing(true)
+        val low = root.height / density < 480
+        p.name.textSize = if (low) 17f else 22f
+        p.song.textSize = if (low) 13f else 16f
+        if (low) { p.name.maxLines = 1; p.song.minLines = 1; p.song.maxLines = 1 }
+        val drawing = RadioFxView(context, style)
+        addView(drawing, LinearLayout.LayoutParams(MATCH, 0, 1f).apply { bottomMargin = dp(8) })
+        addView(p.words, LinearLayout.LayoutParams(MATCH, WRAP))
+        if (!low) addView(soft(style.label) { SettingsUi.chooseStyle(this@TunerActivity) }, LinearLayout.LayoutParams(MATCH, dp(44)).apply { topMargin = dp(10) })
+        hero = p
+        heroFx = drawing
+    }
+
+    /** Un pulsante di testo su fondo leggero. */
+    private fun soft(text: String, on: Boolean = false, onClick: () -> Unit) = TextView(this).apply {
+        RadioUi.line(this, 14f, if (on) style.accent else Color.WHITE)
+        this.text = text
+        gravity = Gravity.CENTER
+        setPadding(dp(10), 0, dp(10), 0)
+        background = RippleDrawable(ColorStateList.valueOf(0x40FFFFFF), chipShape(0x1CFFFFFF), null)
+        setOnClickListener { onClick() }
+    }
+
     /** Un'icona senza fondo. */
     private fun plain(icon: Int, label: Int, onClick: () -> Unit) = ImageView(this).apply {
         setImageResource(icon)
@@ -246,6 +291,9 @@ class TunerActivity : Activity() {
         contentDescription = getString(R.string.radio_name)
         setOnClickListener { openPlayer() }
         fun add(v: View, w: Int = 44) = addView(v, LinearLayout.LayoutParams(dp(w), dp(44)))
+        // Lo stile in piccolo, se al nome resta posto. Il classico e' gia' il logo.
+        if (side > 0 && style.id != "classic" && (root.width - root.paddingLeft - root.paddingRight) / density >= SMALL_DP)
+            addView(RadioFxView(context, style).also { smallFx = it }, LinearLayout.LayoutParams(dp(70), dp(44)).apply { marginEnd = dp(8) })
         add(bar.art)
         addView(bar.words, LinearLayout.LayoutParams(0, WRAP, 1f).apply { marginStart = dp(12); marginEnd = dp(4) })
         add(bar.star)
@@ -279,14 +327,6 @@ class TunerActivity : Activity() {
                 for ((x, much) in v) addView(x, LinearLayout.LayoutParams(0, dp(44), much).apply { marginStart = dp(4); marginEnd = dp(4) })
             }, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(if (side) 8 else 14) })
             if (shifts) { p.rewind.background = chipShape(0x1CFFFFFF); row(p.rewind to 1f, p.live to 2f) }
-            fun soft(text: String, on: Boolean = false, onClick: () -> Unit) = TextView(context).apply {
-                RadioUi.line(this, 14f, if (on) style.accent else Color.WHITE)
-                this.text = text
-                gravity = Gravity.CENTER
-                setPadding(dp(10), 0, dp(10), 0)
-                background = RippleDrawable(ColorStateList.valueOf(0x40FFFFFF), chipShape(0x1CFFFFFF), null)
-                setOnClickListener { onClick() }
-            }
             val eq = soft(getString(R.string.radio_eq), RadioEq.on(context)) { SettingsUi.equalizer(this@TunerActivity) { equalized?.setTextColor(if (RadioEq.on(this@TunerActivity)) style.accent else Color.WHITE) } }
             equalized = eq
             row(eq to 1f, soft(style.label) { SettingsUi.chooseStyle(this@TunerActivity) } to 1f)
@@ -328,6 +368,7 @@ class TunerActivity : Activity() {
         full = null
         fx = null
         equalized = null
+        refresh() // quelli sotto ripartono
         val page = root.getChildAt(1) ?: return
         page.animate().translationY(root.height.toFloat()).setDuration(180).withEndAction { root.removeView(page) }.start()
     }
@@ -562,9 +603,13 @@ class TunerActivity : Activity() {
         if (wide == null) return
         if (RadioStyle.get(this).id != style.id || RadioShift.enabled(this) != shifts) { wide = null; return build() }
         bar.paint()
+        hero?.paint()
         full?.paint()
         val s = Radio.station ?: RadioPrefs.last(this)
-        fx?.set(s, Radio.state == Radio.State.PLAYING, if (s == null) "" else RadioUi.status(this))
+        val text = if (s == null) "" else RadioUi.status(this)
+        fx?.set(s, Radio.state == Radio.State.PLAYING, text)
+        // Coperti dal lettore grande si fermano.
+        for (v in listOfNotNull(heroFx, smallFx)) v.set(s, Radio.state == Radio.State.PLAYING && full == null, text)
         paintCountry()
         if (tab == FAVORITES || countryShown != RadioPrefs.country(this) || flags.keys.toList() != RadioPrefs.countries(this)) load() else { fillTabs(); paintTabs(); adapter.notifyDataSetChanged() }
     }
@@ -629,6 +674,10 @@ class TunerActivity : Activity() {
     companion object {
         /** Da questa larghezza i tre posti stanno a sinistra e la barra ha tutti i comandi. */
         private const val WIDE_DP = 520
+        /** Da questa larghezza c'e' anche lo stile in grande, a destra: quasi ogni telefono in orizzontale. */
+        private const val HERO_DP = 640
+        /** Da questa anche quello in piccolo nella barra. */
+        private const val SMALL_DP = 700
         private const val RAIL_DP = 84
         private const val INK = 0xFF1A1016.toInt()
         private val FAVORITES = Tab(R.string.radio_favorites)

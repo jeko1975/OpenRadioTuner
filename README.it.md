@@ -23,7 +23,8 @@ Serve internet: non è un ricevitore FM o DAB.
 <img src="docs/telefono.png" height="330" alt="OpenRadioTuner, Android: le popolari con la barra del lettore, il lettore grande col giradischi, l'equalizzatore, lo stile autoradio anni 80"> <img src="docs/auto.png" height="330" alt="Le stazioni popolari sullo schermo di Android Auto">
 
 Da Android 8. In auto è un'app di musica: dallo schermo si sfogliano preferite, popolari e generi, funzionano i tasti del volante e si può
-chiedere una stazione all'assistente. La barra in basso apre il lettore grande, con lo stile animato e l'equalizzatore. I dodici stili sono sul telefono: in Android Auto l'aspetto delle app di musica lo decide Android Auto.
+chiedere una stazione all'assistente. La barra in basso apre il lettore grande, con lo stile animato e l'equalizzatore; col telefono in orizzontale e sui tablet
+lo stile si vede in grande anche accanto alle stazioni. I dodici stili sono sul telefono: in Android Auto l'aspetto delle app di musica lo decide Android Auto.
 
 Android Auto nasconde le app che non vengono dal Play Store. Per vederla: impostazioni di Android Auto → dieci tocchi su *Versione* → ⋮ →
 *Impostazioni sviluppatore* → *Origini sconosciute*, poi accenderla in *Personalizza Avvio app*. Su certi telefoni non basta: `tools/installa.ps1` la installa dal PC dichiarando il Play Store come provenienza.
