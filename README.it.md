@@ -32,7 +32,7 @@ Si compila con `android/build.ps1` (JDK 21, Android SDK 35, Gradle 8.14), oppure
 
 ## Windows
 
-<img src="docs/windows-it.png" width="760" alt="OpenRadioTuner su Windows: preferite a sinistra, stazioni al centro, stile animato a destra, lettore in basso">
+<img src="docs/windows-it.png" width="760" alt="OpenRadioTuner su Windows: preferite a sinistra, stazioni al centro, stile animato in grande a destra, lettore in basso con lo stile in piccolo">
 
 <img src="docs/stili.png" width="760" alt="La scelta fra i dodici stili">
 

@@ -32,7 +32,7 @@ Build: `android/build.ps1` (JDK 21, Android SDK 35, Gradle 8.14), or `gradle ass
 
 ## Windows
 
-<img src="docs/windows.png" width="760" alt="OpenRadioTuner on Windows: favorites on the left, stations in the middle, animated style on the right, player at the bottom">
+<img src="docs/windows.png" width="760" alt="OpenRadioTuner on Windows: favorites on the left, stations in the middle, large animated style on the right, player at the bottom with a small one">
 
 One file, `OpenRadioTuner.exe`, nothing to install: Windows 10 or 11 with WebView2, already part of the system. Favourites and settings are in
 `%LOCALAPPDATA%\OpenRadioTuner`. The program is not signed, so SmartScreen may warn at the first start.

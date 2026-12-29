@@ -73,6 +73,9 @@ function initials(name) {
   return words.slice(0, 2).map(w => w.match(/[\p{L}\p{N}]/u)[0]).join('').toUpperCase() || 'R';
 }
 
+/** Quanto puo' essere alto un disegno rispetto alla larghezza, dove quasi quadrato starebbe male. */
+const TALL = { eighties: 0.6, scope: 0.75, bars: 0.8 };
+
 class Fx {
   constructor(canvas, style, beat) {
     Object.assign(this, { canvas, style, beat, playing: false, name: '', text: '', logo: null, lev: 0, turn: 0, last: 0, now: levels(), shown: levels(), running: false });
@@ -111,7 +114,10 @@ class Fx {
     if (canvas.width !== Math.round(w * d) || canvas.height !== Math.round(h * d)) { canvas.width = Math.round(w * d); canvas.height = Math.round(h * d); }
     c.setTransform(d, 0, 0, d, 0, 0);
     c.clearRect(0, 0, w, h);
-    this.draw(c, w, h, t % 3600);
+    // In grande si disegna in scala, cosi' tratti e scritte crescono col resto; troppo alto, si sta in mezzo.
+    const tall = Math.min(h, w * (TALL[this.style.id] ?? 0.95)), z = clamp(Math.min(w / 340, tall / 200), 1, 5);
+    c.translate(0, (h - tall) / 2); c.scale(z, z);
+    this.draw(c, w / z, tall / z, t % 3600);
   }
   band(i, n) {
     const x = i * (BANDS - 1) / Math.max(1, n - 1), a = Math.floor(x), b = this.shown.bands;
