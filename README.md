@@ -13,7 +13,7 @@
 - **Favourites**, station logos and the title of the song when the station sends it.
 - **Pause and go back 30 seconds** on live radio, then return to live. On Android turn it on in *Settings → Listening*: it uses data while paused.
 - **Equalizer**: seven bands and ready-made settings, on Android (also while in the car) and Windows.
-- **Twelve animated styles**: sound bars, magic eye, VU meters, turntable, cassette… moving with the sound.
+- **Twenty-two animated styles**: sound bars, magic eye, VU meters, turntable, cassette, flames, city at night, piano, lava lamp… moving with the sound.
 - English, Italian, French, German, Spanish.
 
 It needs an internet connection: it is not an FM or DAB receiver.
@@ -24,7 +24,7 @@ It needs an internet connection: it is not an FM or DAB receiver.
 
 Android 8 or later. In the car it is a music app: browse favourites, popular stations and genres from the car screen, use the steering wheel
 buttons, or ask the assistant for a station. The bar at the bottom opens the full player, with the animated style and the equalizer; with the phone on
-its side, and on tablets, the style also shows large next to the stations. The twelve styles are on the phone: Android Auto draws music apps its own way.
+its side, and on tablets, the style also shows large next to the stations. The twenty-two styles are on the phone: Android Auto draws music apps its own way.
 
 Android Auto hides apps that do not come from the Play Store. To see it: Android Auto settings → tap *Version* ten times → ⋮ → *Developer
 settings* → *Unknown sources*, then enable it in *Customize launcher*. On some phones this is not enough: `tools/installa.ps1` installs it from the PC declaring the Play Store as its source.

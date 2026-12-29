@@ -396,6 +396,7 @@ const button = (label, onclick, className = '') => el('button', { textContent: l
 const end = (...b) => el('div', { className: 'end' }, ...b);
 const closing = f => () => { dialog.close(); f?.(); };
 dialog.onclick = e => { if (e.target === dialog) dialog.close(); };
+dialog.onclose = () => { if (!dialog.open) dialog.replaceChildren(); }; // le anteprime degli stili smettono di girare
 
 function toast(text) { $('toast').textContent = text; $('toast').classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => $('toast').classList.remove('on'), 5000); }
 

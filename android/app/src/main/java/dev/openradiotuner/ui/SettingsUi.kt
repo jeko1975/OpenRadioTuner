@@ -84,7 +84,7 @@ internal object SettingsUi {
         }).setPositiveButton(R.string.radio_close, null).show()
     }
 
-    /** I dodici stili, ognuno col suo disegno che si muove. */
+    /** Gli stili, ognuno col suo disegno che si muove. */
     fun chooseStyle(a: Activity) {
         val d = a.resources.displayMetrics.density
         fun dp(v: Int) = (v * d).toInt()
@@ -93,7 +93,7 @@ internal object SettingsUi {
         val list = ListView(a).apply { divider = null; setPadding(0, dp(8), 0, dp(8)); clipToPadding = false }
         val dialog = AlertDialog.Builder(a).setTitle(R.string.radio_set_tuner).setView(list).setNegativeButton(android.R.string.cancel, null).create()
         list.adapter = object : BaseAdapter() {
-            private val views = HashMap<Int, View>() // dodici: si tengono, ognuna ha il suo disegno
+            private val views = HashMap<Int, View>() // poche decine: si tengono, ognuna ha il suo disegno
             override fun getCount() = RadioStyle.all.size
             override fun getItem(i: Int) = RadioStyle.all[i]
             override fun getItemId(i: Int) = i.toLong()

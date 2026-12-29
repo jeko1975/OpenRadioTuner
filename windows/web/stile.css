@@ -86,6 +86,7 @@ nav button.on { background: var(--accent); color: var(--ink); font-weight: 600; 
 input[type=range] { flex: 1; min-width: 0; accent-color: var(--accent); }
 
 dialog { background: #1A2029; color: #fff; border: 0; border-radius: 18px; padding: 22px; width: min(680px, 92vw); max-height: 88vh; box-shadow: 0 20px 60px #000a; }
+dialog:has(.styles) { width: min(1130px, 92vw); } /* sono tanti: piu' colonne dove c'e' posto */
 dialog::backdrop { background: #000a; }
 dialog h2 { margin: 0 0 14px; font-size: 20px; }
 dialog p { white-space: pre-line; color: #C8D0DA; }

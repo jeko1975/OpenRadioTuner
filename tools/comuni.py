@@ -61,7 +61,7 @@ def build():
     css = lambda v: "#FF7FA8" if v == "RadioUi.ACCENT" else "#" + v[4:10]
     styles = [{"id": i, "accent": css(a), "back": css(b), "logo": bool(l)} for i, a, b, l in
               re.findall(r'Style\("(\w+)", R\.string\.\w+, R\.string\.\w+, ([\w.]+?)(?:\.toInt\(\))?, (0x\w+)\.toInt\(\)(, true)?\)', style)]
-    assert len(styles) == 12 and len(known) > 5 and len(shared) > 10
+    assert len(styles) == 22 and len(known) > 5 and len(shared) > 10
     eq = (APP / "java/dev/openradiotuner/radio/RadioEq.kt").read_text(encoding="utf-8")
     numbers = lambda t: [int(n) for n in re.findall(r"-?\d+", t)]
     bands = numbers(re.search(r"val BANDS = intArrayOf\(([^)]*)\)", eq)[1])

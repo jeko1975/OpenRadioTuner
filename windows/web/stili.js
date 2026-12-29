@@ -1,5 +1,5 @@
 'use strict';
-/* I dodici stili di OpenBoxAuto, disegnati qui su canvas: vedi RadioStyle.kt e RadioBeat.kt nella versione Android. */
+/* Gli stili di OpenBoxAuto, disegnati qui su canvas: vedi RadioStyle.kt e RadioBeat.kt nella versione Android. */
 
 const BANDS = 16, WAVE = 96;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -74,7 +74,9 @@ function initials(name) {
 }
 
 /** Quanto puo' essere alto un disegno rispetto alla larghezza, dove quasi quadrato starebbe male. */
-const TALL = { eighties: 0.6, scope: 0.75, bars: 0.8 };
+const TALL = { eighties: 0.6, scope: 0.75, bars: 0.8, led: 0.65, flame: 0.75, sunset: 0.68, city: 0.75, space: 0.75, reel: 0.66, piano: 0.62 };
+/** Un numero fra 0 e 1 sempre uguale per lo stesso [i]: stelle e finestre stanno ferme al loro posto. */
+const rnd = i => { const x = Math.sin(i * 12.9898 + 4.1) * 43758.5453; return x - Math.floor(x); };
 
 class Fx {
   constructor(canvas, style, beat) {
@@ -290,6 +292,134 @@ class Fx {
             const far = Math.abs(i - 4) / 5;
             this.box(m - cw / 2 + q * (cw + Math.min(7, cw * 0.22)), 3 + i * hh, cw, hh - 3, 1.5, far < v * 1.05 || i === 4 && lev > 0.1 ? a : '#3A0F0C');
           }
+        }
+        break;
+      }
+      case 'halo': {
+        const s = Math.min(w, h), k = s > 90 ? 48 : 24, r1 = s * 0.29;
+        for (let i = 0; i < k; i++) {
+          const an = i / k * 2 * Math.PI + turn * 0.15, v = this.band(i < k / 2 ? i : k - 1 - i, k / 2) * lev, r2 = r1 + s * (0.015 + 0.165 * v), x = Math.cos(an), y = sin(an);
+          this.line(m + x * r1, n + y * r1, m + x * r2, n + y * r2, this.fade(a, 0.35 + 0.65 * v), Math.max(1.5, s * 0.018));
+        }
+        this.drawLogo(m, n, s * 0.5 * (1 + 0.05 * bass * lev), s);
+        break;
+      }
+      case 'led': {
+        this.box(0, 0, w, h, 5, '#0A0D0B');
+        const k = clamp(Math.floor(w / 9), 5, 24), rows = clamp(Math.floor(h / 8), 4, 14), sw = (w - 6) / k, sh = (h - 6) / rows, rad = Math.min(sw, sh) * 0.38;
+        for (let i = 0; i < k; i++) { const on = this.band(i, k) * lev * rows; for (let q = 0; q < rows; q++) this.disc(3 + (i + 0.5) * sw, h - 3 - (q + 0.5) * sh, rad, on > q + 0.3 ? (q >= rows * 0.8 ? '#FF5A4F' : q >= rows * 0.6 ? '#FFD45C' : a) : '#1B2620'); }
+        break;
+      }
+      case 'flame': {
+        const k = clamp(Math.floor(w / 18), 5, 20), step = w / k;
+        for (const [size, color] of [[1, '#E8431A'], [0.68, '#FF9A2B'], [0.36, '#FFE98A']]) for (let i = 0; i < k; i++) {
+          const x = (i + 0.5) * step, tall = h * size * (0.07 + 0.88 * this.band(i, k) * lev * (0.86 + 0.14 * sin(t * 9 + i * 2.1))), g = step * (0.45 + 0.5 * size), lean = sin(t * 5 + i * 1.3) * step * 0.35 * lev;
+          c.fillStyle = color; c.beginPath(); c.moveTo(x - g, h); c.quadraticCurveTo(x - g * 0.8, h - tall * 0.5, x + lean, h - tall); c.quadraticCurveTo(x + g * 0.8, h - tall * 0.5, x + g, h); c.fill();
+        }
+        break;
+      }
+      case 'sunset': {
+        const hor = h * 0.62, rad = Math.min(w * 0.3, h * 0.42) * (1 + 0.05 * bass * lev), k = clamp(Math.floor(w / 12), 6, 32), step = w / k;
+        c.save(); c.beginPath(); c.roundRect(0, 0, w, h, 6); c.clip();
+        this.box(0, 0, w, hor, 0, '#24104A');
+        for (let i = 0; i < k; i++) { const b = 2 + h * 0.4 * this.band(i, k) * lev; this.box(i * step + 1, hor - b, step - 2, b, 0, '#4A2B8C'); }
+        c.save(); c.beginPath(); c.rect(0, 0, w, hor); c.clip(); c.beginPath(); c.arc(m, hor - rad * 0.15, rad, 0, 7); c.clip();
+        this.box(m - rad, hor - rad * 1.2, rad * 2, rad * 1.2, 0, '#FFB347');
+        this.box(m - rad, hor - rad * 0.55, rad * 2, rad, 0, this.fade(a, 0.75)); // sotto e' piu' rosa
+        for (let i = 0; i < 5; i++) this.box(m - rad, hor - rad * (0.68 - i * 0.15), rad * 2, rad * (0.025 + 0.014 * i), 0, '#24104A');
+        c.restore();
+        this.box(0, hor, w, h - hor, 0, '#120626');
+        for (let i = -9; i <= 9; i++) this.line(m + i * w * 0.06, hor, m + i * w * 0.24, h, this.fade(a, 0.55), 1);
+        for (let i = 0; i < 6; i++) { const f = (i + turn * 0.6) % 6 / 6, y = hor + (h - hor) * f * f; this.line(0, y, w, y, this.fade(a, 0.2 + 0.8 * f), 1); }
+        this.line(0, hor, w, hor, this.fade(a, 0.6 + 0.4 * bass * lev), 1.6);
+        c.restore();
+        break;
+      }
+      case 'city': {
+        c.save(); c.beginPath(); c.roundRect(0, 0, w, h, 6); c.clip();
+        this.box(0, 0, w, h, 0, '#0A1230');
+        for (let i = 0; i < 18; i++) this.disc(w * rnd(i), h * 0.6 * rnd(i + 50), 0.8, this.fade('#FFFFFF', 0.3 + 0.5 * rnd(i + 90)));
+        this.disc(w * 0.84, h * 0.17, h * 0.08, '#F3EBCB'); this.disc(w * 0.84 - h * 0.035, h * 0.155, h * 0.07, '#0A1230');
+        const k = clamp(Math.floor(w / 26), 4, 13), step = w / k, ww = (step - 3) / 5, gap = Math.max(5, h * 0.045);
+        for (let i = 0; i < k; i++) {
+          const v = this.band(i, k) * lev, tall = h * (0.2 + 0.22 * rnd(i + 7) + 0.42 * v), x = i * step + 1;
+          this.box(x, h - tall, step - 2, tall + 2, 1.5, i % 2 ? '#1D2A50' : '#263663');
+          for (let q = 0; (q + 1.4) * gap < tall; q++) for (let j = 0; j < 2; j++)
+            this.box(x + ww * (0.9 + j * 2), h - (q + 1) * gap, ww * 1.3, gap * 0.5, 0.5, rnd(i * 31 + q * 7 + j) < 0.2 + 0.65 * v ? a : '#111A38');
+        }
+        c.restore();
+        break;
+      }
+      case 'space': {
+        c.save(); c.beginPath(); c.roundRect(0, 0, w, h, 6); c.clip();
+        this.box(0, 0, w, h, 0, '#04060F');
+        const far = Math.hypot(w, h) * 0.55, count = w > 120 ? 80 : 30;
+        for (const [k, al] of [[0.26, 0.04], [0.17, 0.06], [0.1, 0.09], [0.05, 0.3]]) this.disc(m, n, Math.min(w, h) * k * (1 + 0.5 * bass * lev), this.fade(a, al * (0.4 + 0.6 * lev)));
+        for (let i = 0; i < count; i++) {
+          const an = rnd(i) * 2 * Math.PI, f = (rnd(i + 100) + turn * (0.1 + 0.12 * rnd(i + 200))) % 1, r1 = far * f * f, r0 = r1 * (0.94 - 0.2 * bass * lev), x = Math.cos(an), y = sin(an);
+          this.line(m + x * r0, n + y * r0, m + x * r1, n + y * r1, this.fade(i % 3 ? '#FFFFFF' : a, 0.15 + 0.85 * f), 0.7 + 2 * f * f);
+        }
+        c.restore();
+        break;
+      }
+      case 'speaker': {
+        const rad = Math.min(w, h) * 0.47, push = bass * lev;
+        this.disc(m, n, rad, '#30353D'); this.ring(m, n, rad - 1, '#5A616C', 2);
+        for (let i = 0; i < 8; i++) this.disc(m + Math.cos(i * Math.PI / 4 + 0.39) * rad * 0.91, n + sin(i * Math.PI / 4 + 0.39) * rad * 0.91, rad * 0.035, '#0E1013');
+        this.disc(m, n, rad * 0.82, '#0D0F12');
+        this.disc(m, n, rad * (0.7 + 0.05 * push), '#262B32');
+        for (const k of [0.6, 0.5, 0.4]) this.ring(m, n, rad * k * (1 + 0.09 * push), '#3A414B', 1.2);
+        this.ring(m, n, rad * (0.76 + 0.03 * push), this.fade(a, 0.2 + 0.8 * push), Math.max(1.5, rad * 0.03));
+        this.disc(m, n, rad * 0.27 * (1 + 0.22 * push), '#111418');
+        this.arc(m, n, rad * 0.19 * (1 + 0.22 * push), 200, 70, '#FFFFFF59', Math.max(1, rad * 0.03));
+        const count = clamp(Math.floor((m - rad - 4) / 12), 0, 6);
+        for (const s of [-1, 1]) for (let i = 1; i <= count; i++) this.arc(m, n, rad + i * 12, s > 0 ? -26 : 154, 52, this.fade(a, (0.08 + 0.92 * this.band(i * 2, 16)) * lev), 2.5);
+        break;
+      }
+      case 'reel': {
+        this.box(0, 0, w, h, 7, '#2C2F35'); this.box(3, 3, w - 6, h - 6, 5, '#3A3E46');
+        const rad = Math.min(w * 0.225, h * 0.35), y = h * 0.42, hy = h * 0.88;
+        for (const s of [-1, 1]) this.line(m + s * (w * 0.25 + rad * 0.55), y + rad * 0.5, m + s * w * 0.06, hy, '#8A5A3C', 1.5);
+        for (const s of [-1, 1]) {
+          const x = m + s * w * 0.25;
+          this.disc(x, y, rad, '#5B626D'); this.disc(x, y, rad * (0.86 - s * 0.05), '#6B4530');
+          this.turned(x, y, turn * 57.3 % 360, () => {
+            for (let i = 0; i < 3; i++) this.turned(x, y, 120 * i, () => { this.box(x - rad * 0.13, y - rad * 0.97, rad * 0.26, rad * 0.97, rad * 0.1, '#D3D8DE'); });
+            this.disc(x, y, rad * 0.32, '#D3D8DE'); this.disc(x, y, rad * 0.1, '#2C2F35');
+            for (let i = 0; i < 3; i++) this.turned(x, y, 60 + 120 * i, () => this.disc(x, y - rad * 0.2, rad * 0.045, '#2C2F35'));
+          });
+          this.ring(x, y, rad, '#D3D8DE', Math.max(1.2, rad * 0.05));
+          for (let i = 0; i < 6; i++) this.box(m + s * (w * 0.13 + i * w * 0.05) - w * 0.018, h * 0.86, w * 0.036, h * 0.05, 1, (s < 0 ? shown.left : shown.right) * lev * 6 > i + 0.3 ? (i > 4 ? '#FF5A4F' : a) : '#22252A');
+        }
+        this.box(m - w * 0.07, h * 0.8, w * 0.14, h * 0.13, 3, '#17191D');
+        break;
+      }
+      case 'piano': {
+        const k = clamp(Math.floor(w / 24), 5, 14), step = w / k, top = h > 70 ? h * 0.42 : 0;
+        const mean = B.reduce((x, y) => x + y) / B.length, hit = i => clamp((this.band(i, k) - mean) * lev * 6 - 0.2, 0, 1); // premuto se spicca sugli altri
+        for (let i = 0; i < k; i++) {
+          const v = hit(i);
+          if (top) for (let q = 0; q < 5; q++) this.box(i * step + 3, top - 4 - (q + 1) * top * 0.18, step - 6, top * 0.13, 2, this.fade(a, this.band(i, k) * lev * 5 > q + 0.4 ? 0.95 - q * 0.13 : 0.07));
+          this.box(i * step + 0.7, top, step - 1.4, h - top - 3 + 2 * v, 3, '#F3F0E7');
+          if (v > 0.02) this.box(i * step + 0.7, top, step - 1.4, h - top - 3 + 2 * v, 3, this.fade(a, v * 0.85));
+        }
+        for (let i = 0; i < k - 1; i++) if (i % 7 !== 2 && i % 7 !== 6) this.box((i + 1) * step - step * 0.29, top, step * 0.58, (h - top) * 0.58, 2, '#17181C');
+        this.box(0, top, w, 2.5, 0, '#8C2F39');
+        break;
+      }
+      case 'lava': {
+        const count = clamp(Math.floor(w / (h * 0.62)), 1, 3);
+        for (let q = 0; q < count; q++) {
+          const x = w * (q + 0.5) / count, bw = Math.min(h * 0.34, w / count * 0.7), y0 = h * 0.12, gh = h * 0.68, s0 = turn * (0.5 + 0.13 * q) + q * 2;
+          for (const k of [1, 0.83, 0.67]) this.disc(x, y0 + gh / 2, Math.min(h * 0.42, w / count / 2) * k, this.fade(a, (0.02 + 0.05 * bass) * lev));
+          c.save(); c.beginPath(); c.roundRect(x - bw / 2, y0, bw, gh, bw * 0.4); c.clip();
+          this.box(x - bw / 2, y0, bw, gh, 0, '#3A1A66');
+          this.disc(x, y0 + gh + bw * 0.12, bw * 0.55, '#FF5C8A'); this.disc(x, y0 - bw * 0.3, bw * 0.45, '#FF5C8A');
+          for (let i = 0; i < 6; i++) this.disc(x + sin(s0 * 0.7 + i * 2.4) * bw * 0.22, y0 + gh * (0.5 + 0.44 * sin(s0 * (0.6 + 0.09 * i) + i * 1.9)), bw * (0.1 + 0.07 * rnd(i + q)) * (1 + 0.6 * this.band(i * 3, 16) * lev), i % 2 ? '#FF5C8A' : '#FF7D6E');
+          this.box(x - bw * 0.36, y0 + gh * 0.08, bw * 0.09, gh * 0.8, bw * 0.045, '#FFFFFF2E');
+          c.restore();
+          this.box(x - bw * 0.3, h * 0.02, bw * 0.6, h * 0.12, 3, '#C3C8D0');
+          this.box(x - bw * 0.42, h * 0.78, bw * 0.84, h * 0.1, 3, '#C3C8D0'); this.box(x - bw * 0.58, h * 0.87, bw * 1.16, h * 0.11, 4, '#9AA1AC');
         }
         break;
       }

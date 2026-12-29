@@ -13,7 +13,7 @@
 - **Preferite**, loghi e titolo del brano quando la stazione lo manda.
 - **Pausa e 30 secondi indietro** sulla diretta, poi si torna in diretta. Su Android si accende in *Impostazioni → Ascolto*: in pausa consuma dati.
 - **Equalizzatore**: sette bande e regolazioni pronte, su Android (anche in auto) e Windows.
-- **Dodici stili animati**: barre del suono, occhio magico, VU meter, giradischi, cassetta… che si muovono col suono.
+- **Ventidue stili animati**: barre del suono, occhio magico, VU meter, giradischi, cassetta, fiamme, città di notte, pianoforte, lampada lava… che si muovono col suono.
 - Italiano, inglese, francese, tedesco, spagnolo.
 
 Serve internet: non è un ricevitore FM o DAB.
@@ -24,7 +24,7 @@ Serve internet: non è un ricevitore FM o DAB.
 
 Da Android 8. In auto è un'app di musica: dallo schermo si sfogliano preferite, popolari e generi, funzionano i tasti del volante e si può
 chiedere una stazione all'assistente. La barra in basso apre il lettore grande, con lo stile animato e l'equalizzatore; col telefono in orizzontale e sui tablet
-lo stile si vede in grande anche accanto alle stazioni. I dodici stili sono sul telefono: in Android Auto l'aspetto delle app di musica lo decide Android Auto.
+lo stile si vede in grande anche accanto alle stazioni. I ventidue stili sono sul telefono: in Android Auto l'aspetto delle app di musica lo decide Android Auto.
 
 Android Auto nasconde le app che non vengono dal Play Store. Per vederla: impostazioni di Android Auto → dieci tocchi su *Versione* → ⋮ →
 *Impostazioni sviluppatore* → *Origini sconosciute*, poi accenderla in *Personalizza Avvio app*. Su certi telefoni non basta: `tools/installa.ps1` la installa dal PC dichiarando il Play Store come provenienza.
@@ -35,7 +35,7 @@ Si compila con `android/build.ps1` (JDK 21, Android SDK 35, Gradle 8.14), oppure
 
 <img src="docs/windows-it.png" width="760" alt="OpenRadioTuner su Windows: preferite a sinistra, stazioni al centro, stile animato in grande a destra, lettore in basso con lo stile in piccolo">
 
-<img src="docs/stili.png" width="760" alt="La scelta fra i dodici stili">
+<img src="docs/stili.png" width="760" alt="La scelta fra i ventidue stili">
 
 Un file solo, `OpenRadioTuner.exe`, niente da installare: Windows 10 o 11 con WebView2, che c'è già. Preferite e impostazioni stanno in
 `%LOCALAPPDATA%\OpenRadioTuner`. Il programma non è firmato: al primo avvio SmartScreen può avvisare.
