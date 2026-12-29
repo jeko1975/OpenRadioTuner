@@ -1,4 +1,4 @@
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="branding/logo-scuro.svg"><img src="branding/logo.svg" width="420" alt="OpenRadioTuner"></picture></p>
+<p align="center"><img src="branding/logo.svg" width="420" alt="OpenRadioTuner"></p>
 
 <p align="center"><b>La radio via internet per Android, Android Auto e Windows.</b> Gratis, senza pubblicità né account. · <a href="README.md">English</a></p>
 

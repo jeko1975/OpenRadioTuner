@@ -1,4 +1,4 @@
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="branding/logo-scuro.svg"><img src="branding/logo.svg" width="420" alt="OpenRadioTuner"></picture></p>
+<p align="center"><img src="branding/logo.svg" width="420" alt="OpenRadioTuner"></p>
 
 <p align="center"><b>Internet radio for Android, Android Auto and Windows.</b> Free, no ads, no account. · <a href="README.it.md">Italiano</a></p>
 
