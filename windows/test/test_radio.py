@@ -209,6 +209,8 @@ class Live(unittest.TestCase):
                 kind, sound = call(f"{s.url}stream?id={sid}&t=0")
                 self.assertEqual(("audio/mpeg", mp3(10)[:2000]), (kind, sound))
                 self.assertEqual(["Finta"], [f["name"] for f in json.loads(call(s.url + "api/favorite", {"id": "Finta"})[1])])
+                r.save(favorites=[station(n) for n in "ABC"])
+                self.assertEqual(["C", "A", "B"], [f["name"] for f in json.loads(call(s.url + "api/order", {"ids": ["C", "A", "tolta"]})[1])])
                 self.assertEqual("Finta", json.loads((Path(d) / "preferenze.json").read_text(encoding="utf-8"))["last"]["name"])
             finally:
                 r.api_stop({})

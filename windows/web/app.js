@@ -345,6 +345,7 @@ function item(s, queue) {
 }
 
 function drawList() {
+  if (moving) return; // una preferita e' in mano: si ridisegna quando la si lascia
   const text = $('search').value.trim(), mine = tab === 'favorites' && !text;
   $('list').classList.toggle('cards', !text && (tab === 'popular' || tab.startsWith('g_')));
   $('list').replaceChildren(...shown.map((s, i) => { const li = item(s, shown); if (mine) movable(li, i); return li; }));
@@ -353,6 +354,7 @@ function drawList() {
 
 /** Le preferite, sempre a sinistra quando c'e' posto. */
 function drawLibrary() {
+  if (moving) return;
   const f = prefs.favorites;
   $('empty').hidden = !!f.length;
   $('favorites').replaceChildren(...f.map((s, i) => { const li = item(s, f); movable(li, i); return li; }));
@@ -367,19 +369,70 @@ function markNow() {
   }
 }
 
-/** Le preferite si riordinano trascinandole. */
+/** Le preferite si riordinano trascinandole: col mouse da tutta la riga, col dito dalla maniglia; da tastiera con Alt e le frecce. */
+let moving = false;
 function movable(li, i) {
-  li.draggable = true;
-  li.ondragstart = e => e.dataTransfer.setData('text/plain', i);
-  li.ondragover = e => e.preventDefault();
-  li.ondrop = async e => {
-    e.preventDefault();
-    const from = Number(e.dataTransfer.getData('text/plain')), ids = prefs.favorites.map(f => f.id);
-    ids.splice(i, 0, ...ids.splice(from, 1));
-    prefs.favorites = await api('order', { ids });
-    drawLibrary();
-    if (tab === 'favorites') pick();
+  const grip = el('span', { className: 'grip', title: T('move') }, icon('drag'));
+  li.append(grip);
+  li.onpointerdown = e => {
+    const sure = grip.contains(e.target);
+    if (!moving && !e.button && (sure || e.pointerType === 'mouse' && !e.target.closest('button'))) drag(li, e, sure);
   };
+  grip.onclick = e => e.stopPropagation();
+  li.addEventListener('keydown', async e => {
+    const to = i + (e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0), list = li.parentElement;
+    if (!e.altKey || to === i || to < 0 || to >= prefs.favorites.length) return;
+    e.preventDefault();
+    const ids = prefs.favorites.map(f => f.id);
+    ids.splice(to, 0, ...ids.splice(i, 1));
+    await order(ids);
+    list.children[to]?.focus();
+  });
+}
+
+/** Salva l'ordine [ids] e ridisegna; se non riesce torna quello di prima. */
+async function order(ids) {
+  try { if (ids) prefs.favorites = await api('order', { ids }); } catch (e) { console.warn(e); }
+  drawLibrary();
+  if (tab === 'favorites' && !$('search').value.trim()) pick();
+}
+
+/** La riga [li] segue il puntatore e cambia posto fra le altre. [sure]: dalla maniglia, subito; se no dopo qualche punto, perche' puo' essere un clic. */
+function drag(li, down, sure) {
+  const list = li.parentElement, grab = down.clientY - li.getBoundingClientRect().top;
+  let y = down.clientY, frame = 0;
+  const start = () => { moving = true; li.classList.add('moving'); step(); frame = requestAnimationFrame(roll); };
+  const step = () => {
+    li.style.transform = '';
+    const h = li.offsetHeight, top = y - grab;
+    for (let o; (o = li.previousElementSibling) && top < o.getBoundingClientRect().top + h / 2;) o.before(li);
+    for (let o; (o = li.nextElementSibling) && top > o.getBoundingClientRect().top - h / 2;) o.after(li);
+    const box = list.getBoundingClientRect();
+    li.style.transform = `translateY(${Math.min(Math.max(top, box.top), box.bottom - h) - li.getBoundingClientRect().top}px)`;
+  };
+  // Vicino ai bordi l'elenco scorre da solo.
+  const roll = () => {
+    const box = list.getBoundingClientRect(), by = Math.min(0, y - box.top - 40) || Math.max(0, y - box.bottom + 40);
+    if (by) { list.scrollTop += Math.max(-14, Math.min(14, by / 4)); step(); }
+    frame = requestAnimationFrame(roll);
+  };
+  const move = e => { if (e.pointerId !== down.pointerId) return; y = e.clientY; if (moving) step(); else if (Math.abs(y - down.clientY) > 6) start(); };
+  const end = e => {
+    if (e.type === 'keydown' ? e.key !== 'Escape' : e.pointerId !== down.pointerId) return;
+    for (const t of ['pointerup', 'pointercancel', 'keydown']) removeEventListener(t, end);
+    removeEventListener('pointermove', move);
+    cancelAnimationFrame(frame);
+    if (!moving) return;
+    moving = false;
+    // Lasciandola non deve anche suonare.
+    const still = c => { c.stopPropagation(); c.preventDefault(); };
+    addEventListener('click', still, true);
+    setTimeout(() => removeEventListener('click', still, true), 50);
+    order(e.type === 'pointerup' ? [...list.children].map(x => x.dataset.id) : null);
+  };
+  addEventListener('pointermove', move);
+  for (const t of ['pointerup', 'pointercancel', 'keydown']) addEventListener(t, end);
+  if (sure) { down.preventDefault(); start(); }
 }
 
 async function favorite(s, sure = false) {

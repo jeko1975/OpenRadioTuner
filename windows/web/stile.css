@@ -46,6 +46,11 @@ nav button.on { background: var(--accent); color: var(--ink); font-weight: 600; 
 .rows b { font-size: 15px; }
 .rows .mute .art, .rows .mute b { opacity: .45; }
 .rows .now b { color: var(--accent); font-weight: 700; }
+/* La maniglia delle preferite. */
+.grip { flex: none; width: 26px; height: 60px; margin-left: -12px; display: grid; place-items: center; color: var(--muted); opacity: .55; cursor: grab; touch-action: none; }
+.grip svg { width: 20px; height: 20px; }
+.rows li:hover .grip { opacity: 1; }
+.rows li.moving { background: #2A333F; box-shadow: 0 8px 20px #000a; z-index: 2; cursor: grabbing; }
 .go { display: none; position: absolute; width: 44px; height: 44px; padding: 0; border-radius: 50%; background: var(--accent); color: var(--ink); box-shadow: 0 6px 14px #0008; }
 
 /* Popolari e categorie: schede col logo grande. */
