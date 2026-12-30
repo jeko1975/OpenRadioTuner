@@ -11,8 +11,8 @@ android {
         applicationId = "dev.openradiotuner"
         minSdk = 26
         targetSdk = 36 // il minimo per il Play Store dal 31/08/2026
-        versionCode = 5
-        versionName = "0.4.1"
+        versionCode = 6
+        versionName = "0.4.2"
     }
 
     buildFeatures { buildConfig = true }
@@ -29,7 +29,9 @@ android {
     }
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // R8: toglie il codice non usato e mette nel pacchetto il file che il Play Store usa per leggere gli errori.
+            isMinifyEnabled = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             if (keystore != null) signingConfig = signingConfigs.getByName("release")
         }
     }
