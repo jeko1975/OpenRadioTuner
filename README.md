@@ -11,6 +11,8 @@
 
 - **Every station of your country**, or of several, from the public [Radio Browser](https://www.radio-browser.info) directory: popular, by genre, A–Z, search.
 - **Themed channels**: when a broadcaster has more channels in the directory, a button under the large animation lists them all.
+- A few themed channels Radio Browser lacks (RTL 102.5 Caliente, Napulè…) come with the app.
+- **Add a station**: those missing from the directory, by their stream address (in the settings).
 - **Favourites**, station logos and the title of the song when the station sends it.
 - **Pause and go back 30 seconds** on live radio, then return to live. On Android turn it on in *Settings → Listening*: it uses data while paused.
 - **Equalizer**: seven bands and ready-made settings, on Android (also while in the car) and Windows.

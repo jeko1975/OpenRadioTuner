@@ -329,6 +329,7 @@ class Stream:
             self.ready.notify_all()
 
     why = ""
+    says = {}  # nome e bitrate come li dichiara la radio
 
     def drop(self):
         r, self.response = self.response, None
@@ -351,6 +352,7 @@ class Stream:
             return self.hls(url)
         r = self.response = rete.get(url, 8, {"Icy-MetaData": "1"})
         kind = (r.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+        self.says = {k: (r.headers.get(k) or "").strip() for k in ("icy-name", "icy-br")}
         every = int(r.headers.get("icy-metaint") or 0) if (r.headers.get("icy-metaint") or "0").isdigit() else 0
         begin = b""
         while len(begin) < 1024:
@@ -424,7 +426,11 @@ class Stream:
             raise Useless("formato cambiato")
         self.mime = mime
 
+    live_list = False  # e' una HLS
+
     def hls(self, url):
+        self.live_list = True
+
         def text(u):
             with rete.get(u, 10) as r:
                 return r.read(2_000_000).decode("utf-8", "replace"), r.url
@@ -479,3 +485,20 @@ def plays(station, seconds):
     ok = s.state == "playing" or s.played
     s.close()
     return ok
+
+
+def discover(address, seconds=12):
+    """La stazione che risponde a un indirizzo scritto a mano: {url, hls, name, codec, bitrate}; None se non da' suono."""
+    address = address.strip()
+    for url in [address] if "://" in address else ["https://" + address, "http://" + address]:
+        if not rete.playable(url) or not urllib.parse.urlsplit(url).hostname:
+            continue
+        s = Stream(dict(url=url, hls=False), once=True)
+        with s.ready:
+            s.ready.wait_for(lambda: s.state != "connecting", seconds)
+        s.close()
+        if s.played:
+            rate = re.match(r"\d{1,4}", s.says.get("icy-br", ""))
+            codec = {"audio/mpeg": "MP3", "audio/aac": "AAC", "audio/ogg": "OGG", "audio/flac": "FLAC", "audio/mp4": "AAC"}
+            return dict(url=url, hls=s.live_list, name=s.says.get("icy-name", ""), codec=codec.get(s.mime, ""), bitrate=int(rate[0]) if rate else 0)
+    return None

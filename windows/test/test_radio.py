@@ -71,6 +71,17 @@ class Rules(unittest.TestCase):
         self.assertEqual([], names(host[0], host))
         self.assertEqual(["Delta Rock", "Delta Jazz"], names(host[3], host))
 
+    def test_extra_channels(self):
+        with tempfile.TemporaryDirectory() as d:
+            k = elenco.Directory(Path(d), COMMON)
+            rtl = station("RTL 102.5", site="rtl.it", url="http://a/1")
+            k.keep("IT", [rtl], 9e9)
+            self.assertEqual(["RTL 102.5 Caliente"], [s["name"] for s in k.search(["IT"], "rtl caliente")])
+            self.assertIn("RTL 102.5 Caliente", [s["name"] for s in k.family(rtl)])
+            self.assertEqual(1 + len(k.extra) - 1, len(k.complete("IT", [station("rtl 102.5 CALIENTE")])))  # ce l'ha gia' l'elenco
+            self.assertEqual([rtl], k.complete("DE", [rtl]))
+            self.assertEqual(k.extra[0], k.by_id(k.extra[0]["id"]))
+
     def test_icons_and_pictures(self):
         page = '<link rel="icon" href="/a.png" sizes="32x32"><LINK rel=apple-touch-icon href=b.png><link rel="mask-icon" href="c.svg">'
         self.assertEqual(["https://s.it/b.png", "https://s.it/a.png", "https://s.it/favicon.ico"], elenco.icons(page, "https://s.it/"))
@@ -140,6 +151,7 @@ class FakeRadio(BaseHTTPRequestHandler):
 
 class Live(unittest.TestCase):
     def setUp(self):
+        FakeRadio.calls = 0
         self.radio = HTTPServer(("127.0.0.1", 0), FakeRadio)
         threading.Thread(target=self.radio.serve_forever, daemon=True).start()
         self.url = f"http://127.0.0.1:{self.radio.server_port}/"
@@ -159,6 +171,20 @@ class Live(unittest.TestCase):
         self.assertEqual(mp3(150), got[:150 * 417])  # niente titoli in mezzo al suono
         self.assertEqual("Brano 1", s.titles[0][1])
         self.assertEqual("playing", s.state)
+
+    def test_add_by_address(self):
+        with tempfile.TemporaryDirectory() as d:
+            r = server.Radio(d, HERE / "web", "it", "IT")
+            got = r.api_add({"url": self.url[7:], "name": "  RTL  102.5 Napule' ", "country": "IT"})["station"]  # senza http://
+            self.assertEqual(("RTL 102.5 Napule'", self.url, False, "MP3", "IT"), tuple(got[k] for k in ("name", "url", "hls", "codec", "country")))
+            self.assertEqual(got["id"], r.api_add({"url": self.url, "name": "Altro nome"})["station"]["id"])
+            self.assertEqual(["Altro nome"], [f["name"] for f in r.prefs["favorites"]])
+            r.directory.loaded["IT"] = {"stations": [station("Altro", site="altro.it", url="http://a/1")], "genres": {}, "date": 9e9}
+            self.assertEqual(["Altro nome"], [s["name"] for s in r.api_search({"text": "altro nome"})])
+            self.assertEqual({}, r.api_add({"url": "file:///c:/x"}))
+            self.assertEqual({}, r.api_add({"url": "http://127.0.0.1:1/"}))
+            with self.assertRaises(OSError):
+                r.directory.by_id(got["id"])  # a Radio Browser non si chiede
 
     def test_server_needs_the_key(self):
         with tempfile.TemporaryDirectory() as d:

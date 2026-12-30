@@ -67,12 +67,17 @@ def build():
     bands = numbers(re.search(r"val BANDS = intArrayOf\(([^)]*)\)", eq)[1])
     presets = [{"id": i, "label": label, "gains": numbers(g)} for i, label, g in re.findall(r'Preset\("(\w+)", R\.string\.radio_(\w+), ([^)]*)\)', eq)]
     assert len(presets) == 9 and all(len(x["gains"]) == len(bands) == 7 for x in presets)
+    code = (APP / "java/dev/openradiotuner/radio/RadioExtra.kt").read_text(encoding="utf-8")
+    text = r'"([^"]*)",\s*'
+    extra = [{"id": "app-" + i, "name": n, "url": u, "hls": True, "logo": logo, "country": c, "place": "", "codec": "AAC", "bitrate": int(b), "tags": t, "site": s}
+             for i, n, c, b, t, s, u, logo in re.findall(rf'extra\({text * 3}(\d+), {text * 3}"([^"]*)"\)', code)]
+    assert len(extra) == code.count(" extra(\""), extra
     langs = {"en": texts("values")} | {l: texts(f"values-{l}") for l in ("it", "fr", "de", "es")}
     for l, t in langs.items():
         assert t.keys() == langs["en"].keys(), l
     for l, t in langs.items():
         t.update(EXTRA[l])
-    return json.dumps({"texts": langs, "genres": genres, "known": known, "shared": shared, "styles": styles, "bands": bands, "presets": presets, "countries": COUNTRIES},
+    return json.dumps({"texts": langs, "genres": genres, "known": known, "shared": shared, "styles": styles, "bands": bands, "presets": presets, "extra": extra, "countries": COUNTRIES},
                       ensure_ascii=False, indent=1) + "\n"
 
 

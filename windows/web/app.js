@@ -382,7 +382,10 @@ function movable(li, i) {
   };
 }
 
-async function favorite(s) {
+async function favorite(s, sure = false) {
+  // Aggiunta a mano: fuori dalle preferite l'indirizzo non sta da nessuna parte.
+  if (!sure && s.id.startsWith('mia-') && prefs.favorites.some(f => f.id === s.id))
+    return openDialog(T('remove'), el('p', { textContent: T('remove_text', s.name) }), end(button(T('cancel'), closing()), button(T('remove'), closing(() => favorite(s, true)), 'strong')));
   prefs.favorites = await api('favorite', { id: s.id });
   drawLibrary();
   if (tab === 'favorites' && !$('search').value.trim()) pick();
@@ -428,6 +431,7 @@ function settings() {
     button(`${T('set_tuner')}: ${T('s_' + style().id)}`, chooseStyle),
     button(T('eq'), equalizer),
     button(`${T('country')}: ${countries.map(countryName).join(', ')}`, chooseCountries),
+    button(T('add'), addStation),
     button(T('update') + (lists ? ` (${T('list_of', day(lists.date))})` : ''), closing(updateLists)),
     checkSeen?.running ? button(`${T('check_stop')} · ${T('check_running', checkSeen.done, checkSeen.total, checkSeen.mute)}`, closing(() => api('check'))) : button(T('check'), chooseCheck)),
     end(button(T('close'), closing())));
@@ -440,6 +444,30 @@ function chooseStyle() {
     new Fx(c, s, fakeBeat).set('Radio', true, '', null);
     return b;
   })), end(button(T('cancel'), closing())));
+}
+
+/** Una radio che manca dall'elenco, col suo indirizzo: si prova, e se suona va fra le preferite. */
+function addStation() {
+  const url = el('input', { type: 'url', placeholder: T('add_url'), ariaLabel: T('add_url'), spellcheck: false }), name = el('input', { placeholder: T('add_name'), ariaLabel: T('add_name'), maxLength: 100, spellcheck: false });
+  const note = el('p', { textContent: T('add_hint') }), go = button(T('add_ok'), null, 'strong');
+  const form = el('form', { className: 'add', noValidate: true }, url, name, note, end(el('button', { type: 'button', textContent: T('cancel'), onclick: closing() }), go));
+  form.onsubmit = async e => {
+    e.preventDefault();
+    if (go.disabled || !url.value.trim()) return url.focus();
+    go.disabled = true; note.textContent = T('connecting');
+    let r = {};
+    try { r = await api('add', { url: url.value, name: name.value, country }); } catch { /* come se non rispondesse */ }
+    go.disabled = false;
+    if (r.station) {
+      prefs.favorites = r.favorites;
+      drawLibrary();
+      if (tab === 'favorites') pick();
+      familyOf = null; // puo' essere un canale di quella che suona
+      if (form.isConnected) { dialog.close(); play(r.station, prefs.favorites); } else paint();
+    } else note.textContent = T('add_none');
+  };
+  openDialog(T('add'), form);
+  url.focus();
 }
 
 /** L'equalizzatore: si sente mentre si sposta. */

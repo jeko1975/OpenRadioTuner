@@ -35,6 +35,7 @@ import android.widget.TextView
 import dev.openradiotuner.R
 import dev.openradiotuner.radio.Genre
 import dev.openradiotuner.radio.Radio
+import dev.openradiotuner.radio.RadioAdd
 import dev.openradiotuner.radio.RadioCheck
 import dev.openradiotuner.radio.RadioDirectory
 import dev.openradiotuner.radio.RadioEq
@@ -105,6 +106,7 @@ class TunerActivity : Activity() {
     /** I canali della stessa emittente di [familyOf], quella nel lettore; vuoto se e' sola o l'elenco non c'e' ancora. */
     private var family: List<Station> = emptyList()
     private var familyOf: String? = null
+    private var mine: List<Station> = emptyList()
     private var wide: Boolean? = null
     private val changed: () -> Unit = { refresh() }
     private val typed = Runnable { load() }
@@ -216,7 +218,7 @@ class TunerActivity : Activity() {
         val name = TextView(this@TunerActivity).apply { RadioUi.line(this, if (big) 24f else 15f, Color.WHITE, true); if (big) maxLines = 2 }
         val song = TextView(this@TunerActivity).apply { RadioUi.line(this, if (big) 16f else 13f, 0xFFC8D0DA.toInt()); if (big) { minLines = 2; maxLines = 2 } }
         val words = LinearLayout(this@TunerActivity).apply { orientation = LinearLayout.VERTICAL; addView(name); addView(song) }
-        val star = plain(R.drawable.ic_star_border, R.string.radio_star) { (Radio.station ?: RadioPrefs.last(this@TunerActivity))?.let { RadioPrefs.toggleFavorite(this@TunerActivity, it) } }
+        val star = plain(R.drawable.ic_star_border, R.string.radio_star) { (Radio.station ?: RadioPrefs.last(this@TunerActivity))?.let { SettingsUi.star(this@TunerActivity, it) } }
         val previous = plain(R.drawable.ic_radio_previous, R.string.radio_previous) { Radio.step(-1) }
         val next = plain(R.drawable.ic_radio_next, R.string.radio_next) { Radio.step(1) }
         val play = RadioUi.button(this@TunerActivity, R.drawable.ic_radio_play, R.string.radio_play, true, style.accent) { Radio.toggle() }
@@ -623,7 +625,8 @@ class TunerActivity : Activity() {
     private fun refresh() {
         if (wide == null) return
         if (RadioStyle.get(this).id != style.id || RadioShift.enabled(this) != shifts) { wide = null; return build() }
-        if ((Radio.station ?: RadioPrefs.last(this))?.id != familyOf) findFamily()
+        val added = RadioPrefs.favorites(this).filter(RadioAdd::mine)
+        if ((Radio.station ?: RadioPrefs.last(this))?.id != familyOf || added != mine) { mine = added; findFamily() }
         bar.paint()
         hero?.paint()
         full?.paint()
@@ -688,7 +691,7 @@ class TunerActivity : Activity() {
             val fav = RadioPrefs.isFavorite(this@TunerActivity, s)
             row.star.setImageResource(if (fav) R.drawable.ic_star else R.drawable.ic_star_border)
             row.star.setColorFilter(if (fav) style.accent else RadioUi.MUTED)
-            row.star.setOnClickListener { RadioPrefs.toggleFavorite(this@TunerActivity, s) }
+            row.star.setOnClickListener { SettingsUi.star(this@TunerActivity, s) }
             return row.view
         }
     }

@@ -17,6 +17,7 @@ DAY = 86400
 FRESH = 7 * DAY
 PAGE, MOST = 1000, 5000
 POPULAR = 50
+MINE = "mia-"  # comincia cosi' l'id delle stazioni aggiunte a mano: Radio Browser non le conosce
 
 
 def plain(s):
@@ -253,10 +254,12 @@ class Directory:
         self.logos.mkdir(parents=True, exist_ok=True)
         self.genres = Genres(common)
         self.family_of = Family(common["shared"])
+        self.extra = common["extra"]  # RadioExtra.kt: i canali che Radio Browser non ha
         self.hosts = ["de1.api.radio-browser.info", "fi1.api.radio-browser.info", "all.api.radio-browser.info"]
         self.asked = False
         self.loaded = {}
         self.known = {}
+        self.remember(self.extra)
         self.locks = defaultdict(threading.Lock)
         self.guard = threading.Lock()
         self.mutes = read_json(folder / "mute.json", {})
@@ -323,7 +326,13 @@ class Directory:
                     del self.mutes[i]
             return self.keep(country, stations, now)
 
+    def complete(self, country, stations):
+        """L'elenco di una nazione coi canali che gli mancano in fondo; se Radio Browser li ha gia', restano i suoi."""
+        names, urls = {same(s["name"]) for s in stations}, {s["url"] for s in stations}
+        return stations + [e for e in self.extra if e["country"] == country and same(e["name"]) not in names and e["url"] not in urls]
+
     def keep(self, country, stations, date):
+        stations = self.complete(country, stations)
         self.remember(stations)
         self.loaded[country] = {"stations": stations, "genres": self.genres.sort(stations), "date": date}
         return self.loaded[country]
@@ -331,25 +340,30 @@ class Directory:
     def remember(self, stations):
         self.known.update((s["id"], s) for s in stations)
 
-    def search(self, countries, text):
-        here = [s for c in countries if c for s in self.list(c)["stations"]]
+    def search(self, countries, text, mine=()):
+        here = [*mine, *(s for c in countries if c for s in self.list(c)["stations"])]
         found = search(here, text)[:500]
         if not found:
-            found = list(parse(self.get(query("", text))).values())
+            found = search(self.extra, text) + list(parse(self.get(query("", text))).values())
             self.remember(found)
         return found
 
-    def family(self, s):
+    def family(self, s, mine=()):
         """Gli altri canali della stessa emittente, dagli elenchi gia' scaricati: non si chiede niente alla rete."""
         for c in dict.fromkeys((s["country"], "")):
             have = self.loaded.get(c) or read_json(self.folder / f"elenco_{c or 'mondo'}.json", None)
             if have:
-                self.remember(have["stations"])
-                return self.family_of.of(s, [x for x in have["stations"] if x["country"] == s["country"]])
+                stations = self.complete(c, have["stations"])
+                self.remember(stations)
+                return self.family_of.of(s, [x for x in [*stations, *mine] if x["country"] == s["country"]])
         return []
 
     def by_id(self, sid):
         """I dati di adesso di una radio salvata tempo fa; None se non c'e' piu'."""
+        if sid.startswith(MINE):
+            raise OSError("aggiunta a mano")
+        if sid.startswith("app-"):  # l'indirizzo di questa versione dell'app
+            return next((e for e in self.extra if e["id"] == sid), None)
         return next(iter(parse(self.get("/json/stations/byuuid/" + urllib.parse.quote(sid, safe=""))).values()), None)
 
     # ---- mute ----

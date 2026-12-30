@@ -8,7 +8,7 @@ This policy covers the **OpenRadioTuner** app for Android (`dev.openradiotuner`)
 
 ## What stays on your device
 
-Favourites, last station, chosen countries, style, equalizer, other settings, station lists, logos and the count of data used. The app does not ask for your location, contacts, microphone or files. The starting country comes from the region set in Android or Windows.
+Favourites, stations you add yourself with their address, last station, chosen countries, style, equalizer, other settings, station lists, logos and the count of data used. The app does not ask for your location, contacts, microphone or files. The starting country comes from the region set in Android or Windows.
 
 If Android's backup is on, Google may copy the app's settings to your Google account, under [Google's privacy policy](https://policies.google.com/privacy).
 
@@ -48,7 +48,7 @@ Questa informativa riguarda l'app **OpenRadioTuner** per Android (`dev.openradio
 
 ## Che cosa resta sul dispositivo
 
-Preferite, ultima stazione, paesi scelti, stile, equalizzatore, altre impostazioni, elenchi delle stazioni, loghi e conteggio dei dati consumati. L'app non chiede posizione, contatti, microfono o file. Il paese iniziale è quello della regione impostata in Android o Windows.
+Preferite, stazioni aggiunte da te con il loro indirizzo, ultima stazione, paesi scelti, stile, equalizzatore, altre impostazioni, elenchi delle stazioni, loghi e conteggio dei dati consumati. L'app non chiede posizione, contatti, microfono o file. Il paese iniziale è quello della regione impostata in Android o Windows.
 
 Se il backup di Android è attivo, Google può copiare le impostazioni dell'app nel tuo account Google, secondo le [norme sulla privacy di Google](https://policies.google.com/privacy).
 

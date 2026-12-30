@@ -3,11 +3,12 @@ import json
 import secrets
 import threading
 import urllib.parse
+import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from elenco import Check, Directory, read_json, write_json
-from flusso import Stream, plays
+from elenco import MINE, Check, Directory, read_json, write_json
+from flusso import Stream, discover, plays
 
 TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
          ".json": "application/json; charset=utf-8", ".svg": "image/svg+xml"}
@@ -65,10 +66,27 @@ class Radio:
         return self.directory.list(q["country"], bool(q.get("update")))
 
     def api_search(self, q):
-        return self.directory.search(self.countries(), q["text"])
+        return self.directory.search(self.countries(), q["text"], self.mine())
 
     def api_family(self, q):
-        return self.directory.family(self.directory.known[q["id"]])
+        return self.directory.family(self.directory.known[q["id"]], self.mine())
+
+    def mine(self):
+        """Le stazioni aggiunte a mano: stanno fra le preferite."""
+        return [f for f in self.prefs["favorites"] if f["id"].startswith(MINE)]
+
+    def api_add(self, q):
+        """Aggiunge alle preferite la radio che risponde a quell'indirizzo; {} se non risponde. Lo stesso indirizzo cambia solo nome."""
+        found = discover(str(q["url"]))
+        if not found:
+            return {}
+        old = next((f for f in self.mine() if f["url"] == found["url"]), None)
+        name = " ".join((str(q.get("name") or "") or found["name"] or urllib.parse.urlsplit(found["url"]).hostname).split())[:100]
+        s = dict(id=old["id"] if old else MINE + str(uuid.uuid4()), logo="", country=str(q.get("country") or ""), place="", tags="", site="") | found | {"name": name}
+        have = self.prefs["favorites"]
+        self.save(favorites=[s if f is old else f for f in have] if old else have + [s])
+        self.directory.remember([s])
+        return {"station": s, "favorites": self.prefs["favorites"]}
 
     def api_play(self, q):
         s = self.directory.known[q["id"]]

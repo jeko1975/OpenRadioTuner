@@ -11,6 +11,8 @@
 
 - **Tutte le stazioni del tuo paese**, o di più paesi, dall'elenco pubblico [Radio Browser](https://www.radio-browser.info): popolari, per genere, dalla A alla Z, ricerca.
 - **Canali tematici**: se l'emittente ha altri canali nell'elenco, un pulsante sotto l'animazione grande li mostra tutti.
+- Qualche canale tematico che in Radio Browser non c'è (RTL 102.5 Caliente, Napulè…) è già nell'app.
+- **Aggiungi una radio**: quelle che mancano dall'elenco, con l'indirizzo del loro flusso (nelle impostazioni).
 - **Preferite**, loghi e titolo del brano quando la stazione lo manda.
 - **Pausa e 30 secondi indietro** sulla diretta, poi si torna in diretta. Su Android si accende in *Impostazioni → Ascolto*: in pausa consuma dati.
 - **Equalizzatore**: sette bande e regolazioni pronte, su Android (anche in auto) e Windows.
