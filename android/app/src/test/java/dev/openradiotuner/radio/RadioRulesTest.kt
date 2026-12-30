@@ -46,6 +46,14 @@ class RadioRulesTest {
         assertEquals(listOf("1", "2"), RadioRules.filter(l, "subasio").map { it.id })
     }
 
+    @Test fun `con poca rete non si passa dal canale col piu' alla radio principale`() {
+        fun v(name: String, kbps: Int) = Station("$name$kbps", name, "http://a/$name$kbps", country = "IT", bitrate = kbps, site = "radiosubasio.it")
+        val plus = v("Radio Subasio+", 128)
+        assertNull(LightRules.lighter(plus, listOf(plus, v("Radio Subasio", 48))))
+        assertEquals("Radio Subasio+ AAC+", LightRules.lighter(plus, listOf(plus, v("Radio Subasio", 48), v("Radio Subasio+ AAC+", 64)))?.name)
+        assertNull(LightRules.key(v("MP3 128k", 128))) // solo la qualita': non dice che radio e'
+    }
+
     @Test fun `una radio salvata rovinata non fa perdere le altre`() {
         assertEquals(listOf("1"), Station.list("""[{"id":"1","name":"a","url":"http://a"},{"id":"2","url":"javascript:x"}]""").map { it.id })
         assertEquals(emptyList<Station>(), Station.list("non e' json"))
