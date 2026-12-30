@@ -45,7 +45,7 @@ Si compila con `windows/build.ps1` (Python 3.14). La finestra è una pagina che 
 ## Riservatezza
 
 Nessuna statistica e nessun nostro server. L'app parla con Radio Browser per l'elenco, con la stazione che ascolti e coi siti delle stazioni per i
-loghi. Cosa ascolti non viene comunicato a nessuno.
+loghi. Cosa ascolti non viene comunicato a nessuno. I dettagli sono nell'[informativa sulla privacy](PRIVACY.md).
 
 ## Cartelle
 

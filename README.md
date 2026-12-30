@@ -43,7 +43,7 @@ Build: `windows/build.ps1` (Python 3.14). The window is a page served to itself 
 ## Privacy
 
 No statistics and no server of ours. The app talks to Radio Browser for the list, to the station you listen to, and to station sites for the logos.
-What you listen to is not reported to anybody.
+What you listen to is not reported to anybody. Details in the [privacy policy](PRIVACY.md).
 
 ## Layout
 

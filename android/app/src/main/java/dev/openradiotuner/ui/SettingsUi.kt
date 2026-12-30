@@ -30,6 +30,7 @@ import dev.openradiotuner.radio.Station
 
 /** Le impostazioni, in finestre: stile, ascolto, nazioni, elenchi, prova delle stazioni, dati consumati. */
 internal object SettingsUi {
+    private const val PRIVACY = "https://github.com/jeko1975/OpenRadioTuner/blob/main/PRIVACY.md"
 
     fun open(a: Activity, onChanged: () -> Unit) {
         val testing = RadioCheck.running
@@ -42,6 +43,11 @@ internal object SettingsUi {
             // Avvia o ferma: quello che dice la riga, anche se intanto la prova e' finita.
             a.getString(if (testing) R.string.radio_check_stop else R.string.radio_check) to { if (testing) RadioCheck.stop() else check(a) },
             RadioData.label(a) to { AlertDialog.Builder(a).setTitle(R.string.radio_data_title).setMessage(RadioData.detail(a)).setPositiveButton(android.R.string.ok, null).show() },
+            // Il Play Store la vuole anche dentro l'app.
+            a.getString(R.string.radio_privacy) to {
+                try { a.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(PRIVACY))) }
+                catch (e: android.content.ActivityNotFoundException) { toast(PRIVACY) }
+            },
         )
         AlertDialog.Builder(a)
             .setTitle(R.string.radio_settings)

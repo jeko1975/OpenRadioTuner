@@ -125,4 +125,5 @@ Sono i byte ricevuti davvero: ascolto, prova delle stazioni, elenchi e loghi.</s
     <string name="radio_eq_treble">Più acuti</string>
     <string name="radio_eq_voice">Voci chiare</string>
     <string name="radio_close">Chiudi</string>
+    <string name="radio_privacy">Informativa sulla privacy</string>
 </resources>

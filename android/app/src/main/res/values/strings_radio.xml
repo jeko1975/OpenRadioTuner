@@ -125,4 +125,5 @@ Counted as received: listening, station test, lists and logos.</string>
     <string name="radio_eq_treble">More treble</string>
     <string name="radio_eq_voice">Clear voices</string>
     <string name="radio_close">Close</string>
+    <string name="radio_privacy">Privacy policy</string>
 </resources>

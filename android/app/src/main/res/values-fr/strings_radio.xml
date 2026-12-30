@@ -125,4 +125,5 @@ Ce sont les octets vraiment reçus : écoute, essai des stations, listes et logo
     <string name="radio_eq_treble">Plus d’aigus</string>
     <string name="radio_eq_voice">Voix claires</string>
     <string name="radio_close">Fermer</string>
+    <string name="radio_privacy">Politique de confidentialité</string>
 </resources>
