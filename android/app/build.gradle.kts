@@ -11,8 +11,8 @@ android {
         applicationId = "dev.openradiotuner"
         minSdk = 26
         targetSdk = 36 // il minimo per il Play Store dal 31/08/2026
-        versionCode = 7
-        versionName = "0.4.3"
+        versionCode = 8
+        versionName = "0.4.4"
     }
 
     buildFeatures { buildConfig = true }
