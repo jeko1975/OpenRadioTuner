@@ -27,7 +27,7 @@ chiedere una stazione all'assistente. La barra in basso apre il lettore grande, 
 lo stile si vede in grande anche accanto alle stazioni. I ventidue stili sono sul telefono: in Android Auto l'aspetto delle app di musica lo decide Android Auto.
 
 Android Auto nasconde le app che non vengono dal Play Store. Per vederla: impostazioni di Android Auto → dieci tocchi su *Versione* → ⋮ →
-*Impostazioni sviluppatore* → *Origini sconosciute*, poi accenderla in *Personalizza Avvio app*. Su certi telefoni non basta: `tools/installa.ps1` la installa dal PC dichiarando il Play Store come provenienza.
+*Impostazioni sviluppatore* → *Origini sconosciute*, poi accenderla in *Personalizza Avvio app*. Su certi telefoni non basta: `tools/installa.ps1` la installa dal PC dichiarando il Play Store come provenienza. In certe auto Android Auto la nasconde lo stesso, perché chiede al Play Store se l'app arriva davvero da lì (visto su un Pixel 7).
 
 Si compila con `android/build.ps1` (JDK 21, Android SDK 35, Gradle 8.14), oppure con `gradle assembleDebug` dentro `android`.
 

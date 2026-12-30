@@ -27,7 +27,7 @@ buttons, or ask the assistant for a station. The bar at the bottom opens the ful
 its side, and on tablets, the style also shows large next to the stations. The twenty-two styles are on the phone: Android Auto draws music apps its own way.
 
 Android Auto hides apps that do not come from the Play Store. To see it: Android Auto settings → tap *Version* ten times → ⋮ → *Developer
-settings* → *Unknown sources*, then enable it in *Customize launcher*. On some phones this is not enough: `tools/installa.ps1` installs it from the PC declaring the Play Store as its source.
+settings* → *Unknown sources*, then enable it in *Customize launcher*. On some phones this is not enough: `tools/installa.ps1` installs it from the PC declaring the Play Store as its source. In some cars Android Auto hides it even so, because it asks the Play Store whether the app really came from there (seen on a Pixel 7).
 
 Build: `android/build.ps1` (JDK 21, Android SDK 35, Gradle 8.14), or `gradle assembleDebug` inside `android`.
 
