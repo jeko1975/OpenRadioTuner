@@ -36,6 +36,11 @@ class Rules(unittest.TestCase):
         got = list(elenco.parse([row("1", "Radio  Uno", tags="pop"), row("2", "radio uno", tags="rock", favicon="https://l/x.png"), row("3", "x", url_resolved="") if 0 else dict(stationuuid="3", name="X", url="ftp://no")]).values())
         self.assertEqual([("Radio Uno", "pop,rock", "https://l/x.png")], [(s["name"], s["tags"], s["logo"]) for s in got])
 
+    def test_plus_is_another_station(self):
+        names = ["Radio Subasio", "Radio Subasio+", "RADIO SUBASIO", "Radio Subasio Plus", "???", "?????"]
+        got = elenco.parse([dict(stationuuid=str(i), name=n, url="http://a/", countrycode="IT") for i, n in enumerate(names)])
+        self.assertEqual(["Radio Subasio", "Radio Subasio+", "???", "?????"], [s["name"] for s in got.values()])
+
     def test_genres(self):
         g = elenco.Genres(COMMON)
         self.assertEqual({"POP"}, g.of(station("Radio Deejay")))
@@ -47,6 +52,24 @@ class Rules(unittest.TestCase):
     def test_search(self):
         l = [station("Megaradio Italia"), station("Radio Italia"), station("Radio Italia Anni 60"), station("Uno", place="Italia")]
         self.assertEqual(["Radio Italia", "Radio Italia Anni 60", "Megaradio Italia", "Uno"], [s["name"] for s in elenco.search(l, "italia")])
+
+    def test_family(self):
+        f = elenco.Family(COMMON["shared"])
+        def names(s, l):
+            return [x["name"] for x in f.of(s, l)]
+        main, best = station("RTL 102.5", site="rtl.it", url="http://a/1"), station("RTL 102.5 Best", site="play.rtl.it", url="http://a/2")
+        news = station("RTL 102.5 news", url="http://a/3")
+        l = [main, best, station("RTL 102.5 Best [Mobile 48kbps]", site="rtl.it", url="http://a/4"), station("Radio Zeta", site="radiozeta.rtl.it", url="http://a/5"),
+             news, station("RTL Sachsen", site="rtl.de", url="http://a/6"), station("RTL 102.5 fan", site="zeno.fm", url="http://a/7"), station("Altra", url="http://a/8")]
+        same = ["RTL 102.5", "RTL 102.5 Best", "Radio Zeta", "RTL 102.5 news"]
+        self.assertEqual(same, names(main, l))
+        self.assertEqual(same, names(news, l))  # senza sito: dal nome
+        self.assertEqual([], names(l[-1], l))
+        self.assertEqual([], names(l[-2], l))
+        # Un sito che ospita radio di tutti: solo quelle che cominciano come lei.
+        host = [station(n, site="ospite.net", url="http://b/" + n) for n in ("Alfa", "Beta", "Gamma", "Delta Rock", "Delta Jazz", "Omega")]
+        self.assertEqual([], names(host[0], host))
+        self.assertEqual(["Delta Rock", "Delta Jazz"], names(host[3], host))
 
     def test_icons_and_pictures(self):
         page = '<link rel="icon" href="/a.png" sizes="32x32"><LINK rel=apple-touch-icon href=b.png><link rel="mask-icon" href="c.svg">'

@@ -24,6 +24,11 @@ def plain(s):
     return "".join(c for c in unicodedata.normalize("NFD", s).lower() if c.isalnum())
 
 
+def same(name):
+    """Due voci con questo in comune sono la stessa radio. Il «+» conta: NRJ+ e Radio Subasio+ sono altri canali."""
+    return plain(name.replace("+", " plus ")) or name
+
+
 def site(page):
     p = page.strip().partition("://")[2]
     return re.split(r"[/?:]", p, maxsplit=1)[0].lower().removeprefix("www.")
@@ -55,7 +60,7 @@ def parse(rows, seen=None, ids=None):
         logo = text("favicon") if rete.playable(text("favicon")) else ""
         s = dict(id=sid, name=name, url=url, hls=o.get("hls") == 1 or url.split("?")[0].lower().endswith(".m3u8"), logo=logo, country=text("countrycode"),
                  place=text("state"), codec=text("codec"), bitrate=int(o.get("bitrate") or 0), tags=text("tags"), site=site(text("homepage")))
-        key = plain(name) + "/" + s["country"]
+        key = same(name) + "/" + s["country"]
         old = seen.get(key)
         if old:
             old["tags"] = ",".join(t for t in (old["tags"], s["tags"]) if t)
@@ -120,6 +125,65 @@ class Genres:
             for g in own[i] or most(group if len(group) <= 40 else []) or most(kin(cores[i])) or {"OTHER"}:
                 groups[g].append(i)
         return {g: groups[g] for g in self.order if g in groups}
+
+
+# Nel nome: cio' che dice la qualita' e non la radio. Un numero da solo no: e' una frequenza o un decennio.
+QUALITY = re.compile(r"[\[(][^\])]*\b\d{2,3}\s*k[^\])]*[\])]|(?<![^\W_])(?:\d{2,3}\s*(?:kbit/s|kbits?|kbps|kbs|kb/s|kb|k)|mp3|aac\+?|aacp|he-?aac|ogg|opus|flac|hls|hq|lq|hd|hi-?fi)(?![^\W_])\+?", re.I)
+
+
+class Family:
+    """I canali della stessa emittente: quelle col sito nello stesso dominio, e quelle senza sito che cominciano col nome di una di loro."""
+    MOST = 100  # un sito con piu' radio di cosi' e' un catalogo, non un'emittente
+
+    def __init__(self, shared):
+        self.shared = set(shared)
+
+    def home(self, s):
+        """"rtl.it" per play.rtl.it; "" se non c'e' o se ospita radio di tutti."""
+        p = s["site"].split(".")
+        if len(p) < 2 or p[-1].isdigit():
+            return ""
+        n = 3 if len(p) > 2 and len(p[-1]) == 2 and p[-2] in ("co", "com", "org", "net", "gov", "edu", "ac") else 2
+        return "" if any(".".join(p[i:]) in self.shared for i in range(len(p) - 1)) else ".".join(p[-n:])
+
+    @staticmethod
+    def words(s):
+        w = [plain(x) for x in re.split(r"[^\w+]+", s["name"].replace("+", " plus "))]
+        return [x for x in w if x and x != "radio"]
+
+    def of(self, s, stations):
+        """Con lei compresa se e' nell'elenco, prima le piu' ascoltate; vuoto se e' sola."""
+        def starts(w, m):
+            return len("".join(m)) >= 3 and len(m) < len(w) and w[:len(m)] == m
+        homes = [self.home(x) for x in stations]
+        where = self.home(s)
+        if not where and not s["site"]:
+            mine = self.words(s)
+            near = [(len(w), h) for x, h in zip(stations, homes) if h for w in [self.words(x)] if starts(mine, w)]
+            where = max(near, key=lambda x: x[0])[1] if near else ""
+        if not where:
+            return []
+        names = [self.words(x) for x, h in zip(stations, homes) if h == where]
+        if len(names) > self.MOST:
+            return []
+        # Nomi che cominciano quasi tutti diversi: il sito ospita radio di tutti. Restano quelle che cominciano come lei.
+        firsts = {n[0] for n in names if n}
+        if len(firsts) > 1 and len(firsts) > len(names) * 0.6:
+            first = (self.words(s) or [""])[0]
+            homes = [h if h != where or self.words(x)[:1] == [first] and len(first) >= 3 else "" for x, h in zip(stations, homes)]
+            names = [n for n in names if n[:1] == [first]] if len(first) >= 3 else []
+        found = {}
+        for x, h in zip(stations, homes):
+            if h == where or not x["site"] and any(starts(self.words(x), m) for m in names):
+                # Le versioni leggere e lo stesso flusso con un altro nome sono un canale solo.
+                name, url = same(QUALITY.sub(" ", x["name"])), re.sub(r"^https?://|\?.*$|/$", "", x["url"]).lower()
+                twin = next((k for k in found if k[0] == name or k[1] == url), None)
+                if twin is None:
+                    found[name, url] = x
+                elif x["id"] == s["id"]:
+                    found[twin] = x
+        out = list(found.values())
+        return out if len(out) > 1 else []
 
 
 def search(stations, text):
@@ -188,6 +252,7 @@ class Directory:
         self.logos = folder / "loghi"
         self.logos.mkdir(parents=True, exist_ok=True)
         self.genres = Genres(common)
+        self.family_of = Family(common["shared"])
         self.hosts = ["de1.api.radio-browser.info", "fi1.api.radio-browser.info", "all.api.radio-browser.info"]
         self.asked = False
         self.loaded = {}
@@ -273,6 +338,15 @@ class Directory:
             found = list(parse(self.get(query("", text))).values())
             self.remember(found)
         return found
+
+    def family(self, s):
+        """Gli altri canali della stessa emittente, dagli elenchi gia' scaricati: non si chiede niente alla rete."""
+        for c in dict.fromkeys((s["country"], "")):
+            have = self.loaded.get(c) or read_json(self.folder / f"elenco_{c or 'mondo'}.json", None)
+            if have:
+                self.remember(have["stations"])
+                return self.family_of.of(s, [x for x in have["stations"] if x["country"] == s["country"]])
+        return []
 
     def by_id(self, sid):
         """I dati di adesso di una radio salvata tempo fa; None se non c'e' piu'."""

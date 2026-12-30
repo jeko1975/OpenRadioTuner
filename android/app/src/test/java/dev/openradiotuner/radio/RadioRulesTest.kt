@@ -39,6 +39,13 @@ class RadioRulesTest {
         assertEquals(l, Station.list(Station.write(l)))
     }
 
+    @Test fun `i canali col piu' non sono doppioni della radio principale`() {
+        fun o(id: String, name: String) = """{"stationuuid":"$id","name":"$name","url":"http://a/$id","countrycode":"IT"}"""
+        val l = RadioRules.parse("[" + listOf(o("1", "Radio Subasio"), o("2", "Radio Subasio+"), o("3", "RADIO SUBASIO"), o("4", "Radio Subasio Plus"), o("5", "???"), o("6", "?????")).joinToString(",") + "]")
+        assertEquals(listOf("1", "2", "5", "6"), l.map { it.id })
+        assertEquals(listOf("1", "2"), RadioRules.filter(l, "subasio").map { it.id })
+    }
+
     @Test fun `una radio salvata rovinata non fa perdere le altre`() {
         assertEquals(listOf("1"), Station.list("""[{"id":"1","name":"a","url":"http://a"},{"id":"2","url":"javascript:x"}]""").map { it.id })
         assertEquals(emptyList<Station>(), Station.list("non e' json"))

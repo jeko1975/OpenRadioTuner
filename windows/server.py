@@ -67,6 +67,9 @@ class Radio:
     def api_search(self, q):
         return self.directory.search(self.countries(), q["text"])
 
+    def api_family(self, q):
+        return self.directory.family(self.directory.known[q["id"]])
+
     def api_play(self, q):
         s = self.directory.known[q["id"]]
         with self.lock:

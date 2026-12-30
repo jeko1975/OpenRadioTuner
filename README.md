@@ -10,6 +10,7 @@
 </p>
 
 - **Every station of your country**, or of several, from the public [Radio Browser](https://www.radio-browser.info) directory: popular, by genre, A–Z, search.
+- **Themed channels**: when a broadcaster has more channels in the directory, a button under the large animation lists them all.
 - **Favourites**, station logos and the title of the song when the station sends it.
 - **Pause and go back 30 seconds** on live radio, then return to live. On Android turn it on in *Settings → Listening*: it uses data while paused.
 - **Equalizer**: seven bands and ready-made settings, on Android (also while in the car) and Windows.

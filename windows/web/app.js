@@ -225,6 +225,27 @@ function art(box, s) {
   if (s && (s.logo || s.site)) { const i = el('img', { loading: 'lazy', alt: '', src: 'logo/' + s.id }); i.onerror = () => i.remove(); i.onload = () => i.classList.add('on'); box.append(i); }
 }
 
+/** I canali della stessa emittente di quella scelta, lei compresa; vuoto se e' sola. */
+let family = [], familyOf = null;
+async function findFamily(s) {
+  familyOf = s?.id ?? null; family = [];
+  if (s) try { const l = await api('family', { id: s.id }); if (familyOf === s.id) { family = l; paintFamily(); } } catch { /* senza elenco non c'e' il pulsante */ }
+}
+function paintFamily() {
+  const label = T('channels', family.length);
+  $('channels').hidden = $('channels2').hidden = !family.length;
+  $('channels').replaceChildren(icon('list'), label);
+  $('channels2').title = label; $('channels2').setAttribute('aria-label', label);
+}
+/** Resta aperta: si passa da un canale all'altro ascoltando. */
+function openFamily() {
+  const l = family;
+  openDialog(T('channels', l.length), el('ol', { className: 'rows' }, ...l.map(s => item(s, l))), end(button(T('close'), closing())));
+  markNow();
+  dialog.querySelector('li.now')?.scrollIntoView({ block: 'center' });
+}
+$('channels').onclick = $('channels2').onclick = openFamily;
+
 let artOf = null, played = null;
 function paint() {
   const s = now.station || prefs.last, text = s ? status() : T('pick'), fav = s && prefs.favorites.some(f => f.id === s.id);
@@ -233,6 +254,7 @@ function paint() {
   for (const id of ['song', 'text']) { $(id).textContent = text; $(id).classList.toggle('bad', now.state === 'failed'); }
   if (artOf !== (s?.id ?? '')) { artOf = s?.id ?? ''; art($('art'), s); }
   $('art').hidden = !s;
+  if (familyOf !== (s?.id ?? null)) { findFamily(s); paintFamily(); }
   for (const f of [fx, small]) f.set(s?.name ?? '', now.state === 'playing', text, logoOf(s));
   set($('play'), on() ? 'pause' : 'play', T(on() ? 'pause' : 'play'));
   set($('star'), fav ? 'star' : 'empty', T('star')); $('star').classList.toggle('on', !!fav); $('star').hidden = !s;
@@ -266,6 +288,7 @@ async function load(update = false) {
     if (n !== asked) return;
     lists = l;
     fillTabs();
+    if (!family.length) findFamily(now.station || prefs.last); // col primo elenco si puo' dire
     $('search').placeholder = T('search_hint', l.stations.length);
     pick();
   } catch {
@@ -363,7 +386,7 @@ async function favorite(s) {
   prefs.favorites = await api('favorite', { id: s.id });
   drawLibrary();
   if (tab === 'favorites' && !$('search').value.trim()) pick();
-  else for (const li of $('list').children) if (li.dataset.id === s.id) { const b = li.querySelector('.star'), is = prefs.favorites.some(f => f.id === s.id); set(b, is ? 'star' : 'empty', T('star')); b.classList.toggle('on', is); }
+  for (const li of document.querySelectorAll('#list > li, dialog .rows > li')) if (li.dataset.id === s.id) { const b = li.querySelector('.star'), is = prefs.favorites.some(f => f.id === s.id); set(b, is ? 'star' : 'empty', T('star')); b.classList.toggle('on', is); }
   paint();
 }
 

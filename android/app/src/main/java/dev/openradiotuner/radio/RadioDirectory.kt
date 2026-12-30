@@ -128,6 +128,13 @@ object RadioDirectory {
         choose(if (lists.isEmpty()) null else lists.flatMap { it.all })
     }
 
+    /** I canali della stessa emittente di [s] ([RadioFamily]), dagli elenchi gia' scaricati: alla rete non si chiede niente. */
+    fun family(context: Context, s: Station, done: (List<Station>) -> Unit) = run({ done(it.orEmpty()) }) {
+        val c = listOf(s.country, "").firstOrNull { file(context, it).exists() }
+        val all = if (c == null) emptyList() else loaded[c]?.list?.all ?: Station.list(file(context, c).readText())
+        RadioFamily.of(s, all.filter { it.country == s.country })
+    }
+
     /** I dati di adesso di una radio salvata tempo fa; null se non c'e' piu'. */
     internal fun byId(id: String): Station? = RadioRules.parse(get("/json/stations/byuuid/$id")).firstOrNull()
 

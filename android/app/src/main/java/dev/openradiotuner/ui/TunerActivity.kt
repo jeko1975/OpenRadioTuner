@@ -102,6 +102,9 @@ class TunerActivity : Activity() {
     /** La richiesta in corso: una risposta arrivata tardi non copre quella dopo. */
     private var asked = 0
     private var countryShown = ""
+    /** I canali della stessa emittente di [familyOf], quella nel lettore; vuoto se e' sola o l'elenco non c'e' ancora. */
+    private var family: List<Station> = emptyList()
+    private var familyOf: String? = null
     private var wide: Boolean? = null
     private val changed: () -> Unit = { refresh() }
     private val typed = Runnable { load() }
@@ -220,6 +223,8 @@ class TunerActivity : Activity() {
             .apply { background = RippleDrawable(ColorStateList.valueOf(0x40FFFFFF), GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(style.accent) }, null) }
         val rewind = plain(R.drawable.ic_radio_back30, R.string.radio_back30) { Radio.rewind() }
         val live = RadioUi.live(this@TunerActivity, getString(R.string.radio_live), 13f) { Radio.goLive() }
+        /** Sotto il disegno grande, solo se l'emittente ha altri canali. */
+        val channels = soft("") { SettingsUi.channels(this@TunerActivity, family) }.apply { visibility = View.GONE }
 
         fun paint() {
             val s = Radio.station ?: RadioPrefs.last(this@TunerActivity)
@@ -236,6 +241,8 @@ class TunerActivity : Activity() {
             rewind.isEnabled = Radio.canRewind
             rewind.alpha = if (Radio.canRewind) 1f else 0.4f
             RadioUi.live(live, Radio.lag() > 0, style.accent)
+            channels.visibility = if (family.isEmpty()) View.GONE else View.VISIBLE
+            channels.text = getString(R.string.radio_channels, family.size)
         }
     }
 
@@ -253,6 +260,7 @@ class TunerActivity : Activity() {
         if (low) { p.name.maxLines = 1; p.song.minLines = 1; p.song.maxLines = 1 }
         val drawing = RadioFxView(context, style)
         addView(drawing, LinearLayout.LayoutParams(MATCH, 0, 1f).apply { bottomMargin = dp(8) })
+        addView(p.channels, LinearLayout.LayoutParams(MATCH, dp(if (low) 36 else 44)).apply { bottomMargin = dp(8) })
         addView(p.words, LinearLayout.LayoutParams(MATCH, WRAP))
         if (!low) addView(soft(style.label) { SettingsUi.chooseStyle(this@TunerActivity) }, LinearLayout.LayoutParams(MATCH, dp(44)).apply { topMargin = dp(10) })
         hero = p
@@ -346,12 +354,17 @@ class TunerActivity : Activity() {
             if (side) {
                 gravity = Gravity.CENTER_VERTICAL
                 addView(close, LinearLayout.LayoutParams(dp(48), dp(48)).apply { gravity = Gravity.TOP; marginEnd = dp(6) })
-                addView(drawing, LinearLayout.LayoutParams(0, MATCH, 1f).apply { topMargin = dp(12); marginEnd = dp(24) })
+                addView(LinearLayout(context).apply {
+                    orientation = LinearLayout.VERTICAL
+                    addView(drawing, LinearLayout.LayoutParams(MATCH, 0, 1f))
+                    addView(p.channels, LinearLayout.LayoutParams(MATCH, dp(40)).apply { topMargin = dp(8) })
+                }, LinearLayout.LayoutParams(0, MATCH, 1f).apply { topMargin = dp(12); marginEnd = dp(24) })
                 addView(part, LinearLayout.LayoutParams(0, MATCH, 1.1f))
             } else {
                 orientation = LinearLayout.VERTICAL
                 addView(close, LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginStart = -dp(10) })
                 addView(drawing, LinearLayout.LayoutParams(MATCH, 0, 1f).apply { topMargin = dp(8); bottomMargin = dp(20) })
+                addView(p.channels, LinearLayout.LayoutParams(MATCH, dp(44)).apply { bottomMargin = dp(16) })
                 addView(part, LinearLayout.LayoutParams(MATCH, WRAP))
             }
         }
@@ -552,6 +565,7 @@ class TunerActivity : Activity() {
         RadioDirectory.lists(this, code) { l ->
             if (n != asked || isDestroyed) return@lists
             lists = l
+            if (l != null && family.isEmpty()) findFamily() // col primo elenco si puo' dire
             if (l != null) fill(l, n) else if (tab != FAVORITES) show(emptyList(), R.string.radio_no_list)
         }
     }
@@ -598,10 +612,18 @@ class TunerActivity : Activity() {
         if (top) list.setSelection(0)
     }
 
+    private fun findFamily() {
+        val s = Radio.station ?: RadioPrefs.last(this)
+        familyOf = s?.id
+        family = emptyList()
+        if (s != null) RadioDirectory.family(this, s) { if (familyOf == s.id && !isDestroyed && it != family) { family = it; hero?.paint(); full?.paint() } }
+    }
+
     /** La radio, i preferiti o il paese sono cambiati. */
     private fun refresh() {
         if (wide == null) return
         if (RadioStyle.get(this).id != style.id || RadioShift.enabled(this) != shifts) { wide = null; return build() }
+        if ((Radio.station ?: RadioPrefs.last(this))?.id != familyOf) findFamily()
         bar.paint()
         hero?.paint()
         full?.paint()

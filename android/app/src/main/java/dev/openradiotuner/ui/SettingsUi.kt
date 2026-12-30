@@ -16,6 +16,7 @@ import android.widget.Toast
 import dev.openradiotuner.R
 import dev.openradiotuner.RadioApp
 import dev.openradiotuner.radio.FakeBeat
+import dev.openradiotuner.radio.Radio
 import dev.openradiotuner.radio.RadioCheck
 import dev.openradiotuner.radio.RadioData
 import dev.openradiotuner.radio.RadioDirectory
@@ -88,6 +89,50 @@ internal object SettingsUi {
             addView(HorizontalScrollView(a).apply { isHorizontalScrollBarEnabled = false; addView(row) })
             addView(view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(high)).apply { setMargins(dp(12), dp(14), dp(12), 0) })
         }).setPositiveButton(R.string.radio_close, null).show()
+    }
+
+    /** I canali della stessa emittente. Resta aperta: si passa dall'uno all'altro ascoltando. */
+    fun channels(a: Activity, all: List<Station>) {
+        if (all.isEmpty()) return
+        val d = a.resources.displayMetrics.density
+        fun dp(v: Int) = (v * d).toInt()
+        val accent = RadioStyle.get(a).accent
+        class Row(val art: StationArt, val name: TextView, val sub: TextView)
+        val list = ListView(a).apply { divider = null; setPadding(0, dp(8), 0, 0); clipToPadding = false }
+        val rows = object : BaseAdapter() {
+            override fun getCount() = all.size
+            override fun getItem(i: Int) = all[i]
+            override fun getItemId(i: Int) = i.toLong()
+            override fun getView(i: Int, old: View?, parent: ViewGroup?): View {
+                val view = old ?: LinearLayout(a).apply {
+                    val r = Row(StationArt(a), TextView(a).apply { RadioUi.line(this, 17f, Color.WHITE) }, TextView(a).apply { RadioUi.line(this, 13f, RadioUi.MUTED) })
+                    tag = r
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(dp(20), dp(8), dp(20), dp(8))
+                    addView(r.art, LinearLayout.LayoutParams(dp(46), dp(46)))
+                    addView(LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; addView(r.name); addView(r.sub) },
+                        LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(12) })
+                }
+                val s = all[i]
+                val now = Radio.station?.id == s.id && Radio.state != Radio.State.OFF
+                val mute = if (now) null else RadioHealth.mutedAt(s)
+                (view.tag as Row).run {
+                    art.set(s)
+                    name.text = s.name
+                    name.setTextColor(if (now) accent else Color.WHITE)
+                    sub.text = if (now) RadioUi.status(a) else if (mute != null) a.getString(R.string.radio_mute_since, RadioHealth.day(a, mute)) else s.quality
+                    for (v in listOf(art, name, sub)) v.alpha = if (mute == null) 1f else 0.45f
+                }
+                return view
+            }
+        }
+        list.adapter = rows
+        list.setOnItemClickListener { _, _, i, _ -> Radio.play(all[i], all) }
+        val changed: () -> Unit = { rows.notifyDataSetChanged() }
+        Radio.addListener(changed)
+        AlertDialog.Builder(a).setTitle(a.getString(R.string.radio_channels, all.size)).setView(list).setPositiveButton(R.string.radio_close, null)
+            .setOnDismissListener { Radio.removeListener(changed) }.show()
+        list.setSelection(all.indexOfFirst { it.id == Radio.station?.id }.coerceAtLeast(0))
     }
 
     /** Gli stili, ognuno col suo disegno che si muove. */
