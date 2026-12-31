@@ -13,6 +13,8 @@ let common, texts, prefs, home, countries, mutes, country, fx, small, beat, name
 /** Testo tradotto, coi segnaposto di Android: %1$s, %2$d. */
 const T = (key, ...v) => (texts[key] ?? key).replace(/%(\d)\$[sd]/g, (_, i) => v[i - 1]);
 const countryName = c => c ? names.of(c) : T('world');
+/** «🇮🇹 Italia»: le bandiere le disegna il carattere bandiere.woff2, perché Windows non le ha. */
+const flagName = c => (/^[A-Z]{2}$/.test(c || '') ? String.fromCodePoint(...[...c].map(l => l.charCodeAt() + 127397)) + ' ' : '') + countryName(c);
 const day = t => new Date(t * 1000).toLocaleDateString(document.documentElement.lang, { day: 'numeric', month: 'numeric' });
 const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
@@ -335,7 +337,7 @@ function item(s, queue) {
   set(star, isFav ? 'star' : 'empty', T('star')); star.classList.toggle('on', isFav);
   star.onclick = e => { e.stopPropagation(); favorite(s); };
   go.onclick = e => { e.stopPropagation(); if (now.station?.id === s.id && now.state !== 'off') toggle(); else play(s, queue); };
-  const from = s.country && s.country !== country ? countryName(s.country) : '';
+  const from = s.country && s.country !== country ? flagName(s.country) : '';
   const sub = muted ? T('mute_since', day(muted)) : [from, s.place, [s.codec === 'UNKNOWN' ? '' : s.codec, s.bitrate ? s.bitrate + 'k' : ''].filter(Boolean).join(' ')].filter(Boolean).join(' · ');
   const li = el('li', { tabIndex: 0, className: muted ? 'mute' : '', title: s.name }, a, el('div', { className: 'words' }, el('b', { textContent: s.name }), el('small', { textContent: sub })), star, go);
   li.dataset.id = s.id; li.dataset.sub = sub;
@@ -463,9 +465,9 @@ function fillTabs() {
   })));
 }
 function fillNations() {
-  $('nations').replaceChildren(...(countries.length > 1 ? countries.map(c => chip(countryName(c), c === country, () => { country = c; lists = null; api('save', { country }); load(); })) : []));
+  $('nations').replaceChildren(...(countries.length > 1 ? countries.map(c => chip(flagName(c), c === country, () => { country = c; lists = null; api('save', { country }); load(); })) : []));
 }
-const countryLabel = () => (checkSeen?.running ? `${Math.floor(checkSeen.done * 100 / checkSeen.total)}%` : countries.length > 1 ? T('country') : countryName(country));
+const countryLabel = () => (checkSeen?.running ? `${Math.floor(checkSeen.done * 100 / checkSeen.total)}%` : countries.length > 1 ? T('country') : flagName(country));
 
 // ---- impostazioni ----
 
@@ -483,7 +485,7 @@ function settings() {
   openDialog(T('settings'), el('div', { className: 'choices' },
     button(`${T('set_tuner')}: ${T('s_' + style().id)}`, chooseStyle),
     button(T('eq'), equalizer),
-    button(`${T('country')}: ${countries.map(countryName).join(', ')}`, chooseCountries),
+    button(`${T('country')}: ${countries.map(flagName).join(', ')}`, chooseCountries),
     button(T('add'), addStation),
     button(T('update') + (lists ? ` (${T('list_of', day(lists.date))})` : ''), closing(updateLists)),
     checkSeen?.running ? button(`${T('check_stop')} · ${T('check_running', checkSeen.done, checkSeen.total, checkSeen.mute)}`, closing(() => api('check'))) : button(T('check'), chooseCheck)),
@@ -546,9 +548,9 @@ const lit = () => $('equalizer').classList.toggle('on', prefs.eq.some(v => v));
 
 function chooseCountries() {
   const main = ['IT', 'GB', 'US', 'FR', 'DE', 'ES'], sort = new Intl.Collator(document.documentElement.lang).compare;
-  const rows = [['', T('country_auto', countryName(home))], ...main.map(c => [c, countryName(c)]), ['*', T('world')],
+  const rows = [['', T('country_auto', flagName(home))], ...main.map(c => [c, countryName(c)]), ['*', T('world')],
     ...common.countries.filter(c => !main.includes(c)).map(c => [c, countryName(c)]).sort((a, b) => sort(a[1], b[1]))];
-  const boxes = rows.map(([c, name]) => { const i = el('input', { type: 'checkbox', value: c, checked: prefs.countries.includes(c) }); return el('label', {}, i, name); });
+  const boxes = rows.map(([c, name]) => { const i = el('input', { type: 'checkbox', value: c, checked: prefs.countries.includes(c) }); return el('label', {}, i, c && c !== '*' ? flagName(c) : name); });
   openDialog(T('country'), el('div', { className: 'checks' }, ...boxes), end(button(T('cancel'), closing()), button(T('ok'), closing(async () => {
     const chosen = boxes.map(b => b.firstChild).filter(i => i.checked).map(i => i.value);
     await save({ countries: chosen.length ? chosen : [''] });

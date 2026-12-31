@@ -59,4 +59,4 @@ loghi. Cosa ascolti non viene comunicato a nessuno. I dettagli sono nell'[inform
 | `tools/comuni.py` | Prende testi, generi e stili dai sorgenti Android per Windows, così restano uguali |
 | `branding/` | Logo e icone; li disegna tutti `genera.py` |
 
-Il sintonizzatore è nato dentro [OpenBoxAuto](https://github.com/jeko1975/OpenBoxAuto). Licenza: [GPL-3.0](LICENSE). Nomi e loghi delle stazioni sono dei rispettivi proprietari.
+Il sintonizzatore è nato dentro [OpenBoxAuto](https://github.com/jeko1975/OpenBoxAuto). Licenza: [GPL-3.0](LICENSE). Nomi e loghi delle stazioni sono dei rispettivi proprietari. Bandiere su Windows: Noto Color Emoji di Google, [SIL OFL 1.1](windows/web/bandiere-licenza.txt).

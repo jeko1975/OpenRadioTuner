@@ -11,7 +11,7 @@ from elenco import MINE, Check, Directory, read_json, write_json
 from flusso import Stream, discover, plays
 
 TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
-         ".json": "application/json; charset=utf-8", ".svg": "image/svg+xml"}
+         ".json": "application/json; charset=utf-8", ".svg": "image/svg+xml", ".woff2": "font/woff2"}
 BASIC = {"countries": [""], "country": None, "favorites": [], "last": None, "style": "classic", "volume": 0.8, "tab": None, "eq": [0] * 7}
 
 

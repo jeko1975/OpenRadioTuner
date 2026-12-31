@@ -1,8 +1,10 @@
+/* Le bandiere delle nazioni: Noto Color Emoji ridotto da tools/bandiere.py. Vale solo per le lettere delle bandiere. */
+@font-face { font-family: Bandiere; src: url(bandiere.woff2) format("woff2"); unicode-range: U+1F1E6-1F1FF; }
 :root { --accent: #FF7FA8; --back: #161B22; --ink: #1A1016; --muted: #9AA4B1; --chip: #262E39; --panel: #13181F; color-scheme: dark; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html, body { height: 100%; margin: 0; }
-body { background: #07090C; color: #fff; font: 15px/1.35 "Segoe UI Variable Text", "Segoe UI", sans-serif; overflow: hidden; user-select: none; }
+body { background: #07090C; color: #fff; font: 15px/1.35 Bandiere, "Segoe UI Variable Text", "Segoe UI", sans-serif; overflow: hidden; user-select: none; }
 button { font: inherit; color: inherit; border: 0; background: var(--chip); border-radius: 21px; height: 42px; min-width: 42px; padding: 0 14px; cursor: pointer; display: inline-grid; place-items: center; }
 button:hover { filter: brightness(1.2); }
 button:disabled { opacity: .4; cursor: default; filter: none; }

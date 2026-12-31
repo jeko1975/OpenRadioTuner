@@ -57,4 +57,4 @@ What you listen to is not reported to anybody. Details in the [privacy policy](P
 | `tools/comuni.py` | Takes texts, genres and looks from the Android sources for Windows, so they stay the same |
 | `branding/` | Logo and icons; `genera.py` draws them all |
 
-The tuner was born inside [OpenBoxAuto](https://github.com/jeko1975/OpenBoxAuto). License: [GPL-3.0](LICENSE). Station names and logos belong to their owners.
+The tuner was born inside [OpenBoxAuto](https://github.com/jeko1975/OpenBoxAuto). License: [GPL-3.0](LICENSE). Station names and logos belong to their owners. Flags on Windows: Noto Color Emoji by Google, [SIL OFL 1.1](windows/web/bandiere-licenza.txt).
