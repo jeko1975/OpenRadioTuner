@@ -36,6 +36,7 @@ class RadioService : MediaBrowserServiceCompat() {
             ACTION_PREVIOUS -> Radio.step(-1)
             ACTION_BACK -> Radio.rewind()
             ACTION_LIVE -> Radio.goLive()
+            ACTION_SNOOZE -> RadioAlarm.snooze(this)
         }
         // Chiamato con startForegroundService: la notifica va messa comunque, anche se intanto si e' spenta.
         toFront()
@@ -99,8 +100,8 @@ class RadioService : MediaBrowserServiceCompat() {
     private fun notification(): Notification {
         getSystemService(NotificationManager::class.java)
             .createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.app_name), NotificationManager.IMPORTANCE_LOW))
-        fun act(icon: Int, text: Int, action: String) = Notification.Action.Builder(
-            android.graphics.drawable.Icon.createWithResource(this, icon), getString(text),
+        fun act(icon: Int, text: String, action: String) = Notification.Action.Builder(
+            android.graphics.drawable.Icon.createWithResource(this, icon), text,
             PendingIntent.getService(this, action.hashCode(), Intent(this, RadioService::class.java).setAction(action), PendingIntent.FLAG_IMMUTABLE)).build()
         val s = Radio.station
         return Notification.Builder(this, CHANNEL)
@@ -112,12 +113,12 @@ class RadioService : MediaBrowserServiceCompat() {
             .setOnlyAlertOnce(true)
             .setShowWhen(false)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
-            .addAction(act(R.drawable.ic_radio_previous, R.string.radio_previous, ACTION_PREVIOUS))
-            .addAction(if (Radio.on) act(R.drawable.ic_radio_pause, R.string.radio_pause, ACTION_TOGGLE) else act(R.drawable.ic_radio_play, R.string.radio_play, ACTION_TOGGLE))
-            .addAction(act(R.drawable.ic_radio_next, R.string.radio_next, ACTION_NEXT))
+            .addAction(if (Radio.alarming) act(R.drawable.ic_snooze, getString(R.string.radio_snooze, AlarmRules.SNOOZE_MIN), ACTION_SNOOZE) else act(R.drawable.ic_radio_previous, getString(R.string.radio_previous), ACTION_PREVIOUS))
+            .addAction(if (Radio.on) act(R.drawable.ic_radio_pause, getString(R.string.radio_pause), ACTION_TOGGLE) else act(R.drawable.ic_radio_play, getString(R.string.radio_play), ACTION_TOGGLE))
+            .addAction(act(R.drawable.ic_radio_next, getString(R.string.radio_next), ACTION_NEXT))
             .apply {
-                if (Radio.canRewind) addAction(act(R.drawable.ic_radio_back30, R.string.radio_back30, ACTION_BACK))
-                if (Radio.lag() > 0) addAction(act(R.drawable.ic_radio_live, R.string.radio_live, ACTION_LIVE))
+                if (Radio.canRewind) addAction(act(R.drawable.ic_radio_back30, getString(R.string.radio_back30), ACTION_BACK))
+                if (Radio.lag() > 0) addAction(act(R.drawable.ic_radio_live, getString(R.string.radio_live), ACTION_LIVE))
             }
             .setStyle(Notification.MediaStyle().setMediaSession(Radio.token()).setShowActionsInCompactView(0, 1, 2))
             .build()
@@ -131,6 +132,7 @@ class RadioService : MediaBrowserServiceCompat() {
         internal const val ACTION_PREVIOUS = "dev.openradiotuner.radio.PREVIOUS"
         private const val ACTION_BACK = "dev.openradiotuner.radio.BACK"
         private const val ACTION_LIVE = "dev.openradiotuner.radio.LIVE"
+        private const val ACTION_SNOOZE = "dev.openradiotuner.radio.SNOOZE"
         private val TRUSTED = setOf(
             "com.google.android.projection.gearhead", // Android Auto
             "com.google.android.carassistant",

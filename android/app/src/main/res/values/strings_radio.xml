@@ -130,7 +130,7 @@ Counted as received: listening, station test, lists and logos.</string>
     <string name="radio_add">Add a station</string>
     <string name="radio_add_url">Stream or website address</string>
     <string name="radio_add_name">Name</string>
-    <string name="radio_add_hint">For stations missing from the list: the stream address. Sometimes the page of the station’s website is enough. If the name starts like a broadcaster’s, it also shows among its themed channels.</string>
+    <string name="radio_add_hint">For stations missing from the list: the stream address. Usually the station’s website is enough. If the name starts like a broadcaster’s, it also shows among its themed channels.</string>
     <string name="radio_add_none">No radio answers at this address</string>
     <string name="radio_add_ok">Add</string>
     <string name="radio_remove">Remove</string>
@@ -153,7 +153,7 @@ Counted as received: listening, station test, lists and logos.</string>
     <string name="radio_alarm_turn_on">Turn on</string>
     <string name="radio_alarm_turn_off">Turn off</string>
     <string name="radio_alarm_tone">The station is not answering: playing the built-in tone</string>
-    <string name="radio_alarm_note">It plays at the alarm volume and stops by itself after an hour. If the station does not answer, a tone plays instead.</string>
+    <string name="radio_alarm_note">It plays at the alarm volume, rising slowly, and stops by itself after an hour. If the station does not answer, a tone plays instead.</string>
     <string name="radio_alarm_allow">To wake you at the exact time, Android needs your permission: turn on “Alarms &amp; reminders” for OpenRadioTuner.</string>
     <string name="radio_alarm_open">Open settings</string>
     <string name="radio_alarm_no_station">Choose a station first: play one or add it to your favorites</string>
@@ -186,4 +186,17 @@ Counted as received: listening, station test, lists and logos.</string>
     <string name="radio_backup_got">Favorites added: %1$d. Already there: %2$d</string>
     <string name="radio_backup_bad">No stations found in this file</string>
     <string name="radio_backup_fail">The file could not be written</string>
+    <string name="radio_snooze">%1$d more minutes</string>
+    <string name="radio_snoozed">Snoozed until %1$s: tap to cancel</string>
+    <string name="radio_alarm_keep">Keep listening</string>
+    <string name="radio_bluetooth">Resume when the car’s Bluetooth connects, if it was playing when it disconnected</string>
+    <string name="radio_bluetooth_which">Your car’s Bluetooth</string>
+    <string name="radio_bluetooth_none">No audio device found: turn on Bluetooth and pair the car first</string>
+    <string name="radio_bluetooth_allow">Without this permission the app cannot tell when the car’s Bluetooth connects</string>
+    <string name="radio_cast">Cast to…</string>
+    <string name="radio_cast_on">Playing on %1$s</string>
+    <string name="radio_cast_here">This phone</string>
+    <string name="radio_cast_looking">Looking for Chromecasts on your network…</string>
+    <string name="radio_cast_none">No Chromecast found: it must be on the same Wi-Fi as the phone</string>
+    <string name="radio_cast_refused">The Chromecast cannot play this station</string>
 </resources>

@@ -130,7 +130,7 @@ Ce sont les octets vraiment reçus : écoute, essai des stations, listes et logo
     <string name="radio_add">Ajouter une radio</string>
     <string name="radio_add_url">Adresse du flux ou du site</string>
     <string name="radio_add_name">Nom</string>
-    <string name="radio_add_hint">Pour les radios absentes de la liste : l’adresse de leur flux. Parfois, la page de leur site suffit. Si le nom commence comme celui d’une station, elle apparaît aussi parmi ses chaînes thématiques.</string>
+    <string name="radio_add_hint">Pour les radios absentes de la liste : l’adresse de leur flux. D’habitude, leur site suffit. Si le nom commence comme celui d’une station, elle apparaît aussi parmi ses chaînes thématiques.</string>
     <string name="radio_add_none">Aucune radio ne répond à cette adresse</string>
     <string name="radio_add_ok">Ajouter</string>
     <string name="radio_remove">Retirer</string>
@@ -153,7 +153,7 @@ Ce sont les octets vraiment reçus : écoute, essai des stations, listes et logo
     <string name="radio_alarm_turn_on">Activer</string>
     <string name="radio_alarm_turn_off">Désactiver</string>
     <string name="radio_alarm_tone">La station ne répond pas : sonnerie de secours</string>
-    <string name="radio_alarm_note">Elle joue au volume des alarmes et s’arrête seule après une heure. Si la station ne répond pas, une sonnerie la remplace.</string>
+    <string name="radio_alarm_note">Elle joue au volume des alarmes, qui monte doucement, et s’arrête seule après une heure. Si la station ne répond pas, une sonnerie la remplace.</string>
     <string name="radio_alarm_allow">Pour vous réveiller à l’heure exacte, Android demande votre autorisation : activez « Alarmes et rappels » pour OpenRadioTuner.</string>
     <string name="radio_alarm_open">Ouvrir les réglages</string>
     <string name="radio_alarm_no_station">Il faut d’abord une station : écoutez-en une ou ajoutez-la aux favoris</string>
@@ -186,4 +186,17 @@ Ce sont les octets vraiment reçus : écoute, essai des stations, listes et logo
     <string name="radio_backup_got">Favoris ajoutés : %1$d. Déjà présents : %2$d</string>
     <string name="radio_backup_bad">Aucune station dans ce fichier</string>
     <string name="radio_backup_fail">Impossible d’écrire le fichier</string>
+    <string name="radio_snooze">Encore %1$d minutes</string>
+    <string name="radio_snoozed">Reportée à %1$s : touchez pour annuler</string>
+    <string name="radio_alarm_keep">Continuer l’écoute</string>
+    <string name="radio_bluetooth">Reprendre avec le Bluetooth de la voiture, si elle jouait à la déconnexion</string>
+    <string name="radio_bluetooth_which">Le Bluetooth de votre voiture</string>
+    <string name="radio_bluetooth_none">Aucun appareil audio : activez le Bluetooth et associez d’abord la voiture</string>
+    <string name="radio_bluetooth_allow">Sans cette autorisation, l’app ne peut pas savoir quand le Bluetooth de la voiture se connecte</string>
+    <string name="radio_cast">Diffuser sur…</string>
+    <string name="radio_cast_on">Écoute sur %1$s</string>
+    <string name="radio_cast_here">Ce téléphone</string>
+    <string name="radio_cast_looking">Recherche de Chromecast sur votre réseau…</string>
+    <string name="radio_cast_none">Aucun Chromecast trouvé : il doit être sur le même Wi-Fi que le téléphone</string>
+    <string name="radio_cast_refused">Le Chromecast ne peut pas lire cette station</string>
 </resources>

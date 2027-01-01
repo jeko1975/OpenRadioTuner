@@ -12,14 +12,17 @@
 - **Every station of your country**, or of several, from the public [Radio Browser](https://www.radio-browser.info) directory: popular, by genre, A–Z, search.
 - **Themed channels**: when a broadcaster has more channels in the directory, a button under the large animation lists them all.
 - A few themed channels Radio Browser lacks (RTL 102.5 Caliente, Napulè…) come with the app.
-- **Add a station**: those missing from the directory, by their stream address or, when that is enough, the address of their website (in the settings). On Android you can also share the page from the browser.
+- **Add a station**: those missing from the directory, by their stream address or just the address of their website (in the settings): the app looks for the stream in the page, in its player and in the directory, and finds it for most stations, not all. On Android you can also share the page from the browser.
 - **Favourites** in the order you like (drag them), also in groups, with station logos and the title of the song when the station sends it.
 - **Sleep timer**: the volume fades out and the radio stops.
-- **Alarm** with your own station (Android), once or on the days you choose. If the station does not answer, a tone plays.
+- **Alarm** with your own station, once or on the days you choose: the volume rises slowly, and *10 more minutes* puts it off. If the station does not answer, a tone plays. On Windows the program must be open and the computer awake.
+- **Chromecast**: the station plays on the speaker or TV in your network, and the phone or the computer is the remote control. There you get no song titles, no equalizer and no going back 30 seconds, and a few stations may refuse. New, and so far tried only with a simulated Chromecast: [tell us](https://github.com/jeko1975/OpenRadioTuner/issues) how it goes with yours.
+- **Resumes with your car's Bluetooth** (Android, off until you turn it on in *Settings → Listening*): if the radio was playing when you left the car, it starts again when you come back.
 - **Home screen widget** (Android), and your stations as icons on the Home screen.
 - **Recent stations and songs heard**, to search on the web or copy; **Surprise me** when you cannot decide.
 - **Save your favourites** to a file that works on both Android and Windows. It also reads M3U, PLS and OPML lists from other players, and saves M3U.
 - **Pause and go back 30 seconds** on live radio, then return to live. On Android turn it on in *Settings → Listening*: it uses data while paused.
+- **Media keys** of the keyboard and headset buttons: pause, play, next and previous station.
 - **Equalizer**: seven bands and ready-made settings, on Android (also while in the car) and Windows.
 - **Twenty-two animated styles**: sound bars, magic eye, VU meters, turntable, cassette, flames, city at night, piano, lava lamp… moving with the sound.
 - English, Italian, French, German, Spanish.

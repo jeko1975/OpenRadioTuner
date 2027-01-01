@@ -1,5 +1,6 @@
 """OpenRadioTuner per Windows: la finestra (WebView2, gia' dentro Windows) e il server locale che la serve."""
 import ctypes
+import json
 import os
 import sys
 from pathlib import Path
@@ -59,6 +60,14 @@ def main():
         return got if isinstance(got, str) else got[0] if got else None
 
     radio.ask_file = ask_file
+
+    def ring(alarm):
+        """La finestra torna davanti e la pagina fa il resto."""
+        window.show()
+        window.restore()
+        window.evaluate_js(f"ring({json.dumps(alarm)})")
+
+    radio.ring = ring
     state = {"max": size.get("max", False), "w": size.get("w", 1240), "h": size.get("h", 780)}
 
     def resized(w, h):
@@ -69,8 +78,10 @@ def main():
     window.events.restored += lambda: state.update(max=False)
     window.events.resized += resized
     window.events.closing += lambda: write_json(place, state)
+    # La sveglia suona senza che nessuno abbia toccato la pagina.
+    os.environ["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = "--autoplay-policy=no-user-gesture-required"
     webview.start(private_mode=False, storage_path=str(DATA / "webview"), icon=str(HERE / "openradiotuner.ico"))
-    radio.api_stop({})
+    radio.close()
 
 
 if __name__ == "__main__":

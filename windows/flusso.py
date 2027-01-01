@@ -5,6 +5,7 @@ un indirizzo locale. Cosi' se la connessione cade si riattacca sotto senza ferma
 leggere il suono (da un altro sito il browser non lo permetterebbe). Niente file, niente registrazioni.
 """
 import html
+import http.client
 import itertools
 import re
 import threading
@@ -13,6 +14,7 @@ import urllib.error
 import urllib.parse
 from bisect import bisect_right
 from collections import deque
+from concurrent.futures import ThreadPoolExecutor
 
 import rete
 
@@ -208,7 +210,8 @@ _ids = itertools.count(1)
 class Stream:
     """Una stazione che suona. Tempi in secondi di suono dall'inizio del collegamento."""
 
-    def __init__(self, station, directory=None, once=False):
+    def __init__(self, station, directory=None, once=False, live=False):
+        self.must_be_live = live
         self.id, self.station, self.directory, self.once = next(_ids), station, directory, once
         self.ready = threading.Condition()
         self.frames, self.chunks, self.head, self.start = Frames(), deque(), 0, 0
@@ -354,6 +357,8 @@ class Stream:
         r = self.response = rete.get(url, 8, {"Icy-MetaData": "1"})
         kind = (r.headers.get("Content-Type") or "").split(";")[0].strip().lower()
         self.says = {k: (r.headers.get(k) or "").strip() for k in ("icy-name", "icy-br")}
+        if self.must_be_live and r.headers.get("Content-Length") and not any(k.lower().startswith("icy-") for k in r.headers) and "url" not in kind and "scpls" not in kind:
+            raise Useless("un file, non una diretta")
         every = int(r.headers.get("icy-metaint") or 0) if (r.headers.get("icy-metaint") or "0").isdigit() else 0
         begin = b""
         while len(begin) < 1024:
@@ -440,6 +445,8 @@ class Stream:
             if not p.variant:
                 break
             url = p.variant
+        if self.must_be_live and p.ended:
+            raise Useless("un file, non una diretta")
         done, sent, transport, still = None, self.mime == "audio/mp4", Transport(), 0
         while True:
             self.alive()
@@ -488,61 +495,132 @@ def plays(station, seconds):
     return ok
 
 
-PAGE_BYTES = 600_000
-_QUOTED = re.compile(r"""["'](https?://[^"'\s<>]+|//[^"'\s<>]+|/[^"'\s<>]+)["']""")
+PAGE_BYTES = 900_000
+_QUOTED = re.compile(r"""["'`](https?://[^"'`\s<>{}]+|//[^"'`\s<>{}]+|/[^"'`\s<>{}]+)["'`]""")
 _SOUND = re.compile(r"""<(?:audio|source)\b[^>]*?\bsrc\s*=\s*["']([^"']+)["']""", re.I)
 _FILE = re.compile(r"\.(?:mp3|aac|m3u8?|pls|ogg|opus|flac)(?:[?;#]|$)", re.I)
 _PLACE = re.compile(r"(?:stream|/live|/listen|icecast|shoutcast|/;|:\d{4,5}/)", re.I)
 _NO = re.compile(r"\.(?:js|css|png|jpe?g|gif|svg|webp|ico|woff2?|html?|php|json|xml|mp4)(?:[?#]|$)", re.I)
+# Dove un sito tiene il lettore: una cornice, una pagina «ascolta», uno script.
+_FRAME = re.compile(r"""<iframe\b[^>]*?\bsrc\s*=\s*["']([^"']+)["']""", re.I)
+_LINK = re.compile(r"""<a\b[^>]*?\bhref\s*=\s*["']([^"'#]+)["']""", re.I)
+_SCRIPT = re.compile(r"""<script\b[^>]*?\bsrc\s*=\s*["']([^"']+)["']""", re.I)
+_LISTEN = re.compile(r"(?:player|streaming|livestream|ascolta\w*|on-?air|web-?radio|listen|diretta|[eé]couter|directo|h[oö]ren)[^/]*/?(?:index\.html)?$", re.I)
+_PLAYER = re.compile(r"player|radio|stream|config|main|bundle|chunks?/", re.I)
+_OTHERS = re.compile(r"google|youtube|facebook|instagram|twitter|apple\.com|cookie|iubenda|jquery|bootstrap|doubleclick|wp-includes|recaptcha", re.I)
 
 
-def streams(page, url):
-    """Gli indirizzi scritti nella pagina di una radio che possono essere il suo flusso, i piu' probabili prima (AddRules.streams)."""
-    t = page.replace("\\/", "/").replace("&amp;", "&").replace("\\u0026", "&")
-    every = [u for u in _QUOTED.findall(t) if not _NO.search(u)]
-    some = _SOUND.findall(t) + [u for u in every if _FILE.search(u)] + [u for u in every if u.startswith("http") and _PLACE.search(u)]
+def _whole(url, some):
+    """Indirizzi interi, senza doppioni ne' i siti che non c'entrano."""
     out = []
     for u in some:
         try:
-            out.append(urllib.parse.urljoin(url, u))
+            u = urllib.parse.urljoin(url, u.strip())
         except ValueError:
-            pass
-    return list(dict.fromkeys(u for u in out if rete.playable(u)))[:8]
+            continue
+        if rete.playable(u) and u != url and not _OTHERS.search(u):
+            out.append(u)
+    return list(dict.fromkeys(out))
 
 
-def in_page(address):
-    """(flussi da provare, titolo, sito) se a quell'indirizzo c'e' una pagina web; se no nessuno."""
+def _plain(page):
+    return page.replace("\\/", "/").replace("&amp;", "&").replace("\\u0026", "&").replace("\\u002F", "/")
+
+
+def streams(page, url, name=None):
+    """Gli indirizzi scritti nella pagina di una radio che possono essere il suo flusso, i piu' probabili prima (AddRules.streams)."""
+    t = _plain(page)
+    every = [u for u in _QUOTED.findall(t) if not _NO.search(u)]
+    some = _whole(url, _SOUND.findall(t) + [u for u in every if _FILE.search(u)] + [u for u in every if u.startswith("http") and _PLACE.search(u)])
+    # Un sito con piu' canali li nomina tutti: prima quello che si chiama come la pagina.
+    name = brand(url) if name is None else name
+    return sorted(some, key=lambda u: name not in urllib.parse.urlsplit(u).path.lower())[:8] if name else some[:8]
+
+
+def brand(url):
+    """Come si chiama la radio, dall'indirizzo: l'ultima parte della pagina o il dominio, senza «radio»."""
+    u = urllib.parse.urlsplit(url)
+    last = [x for x in u.path.lower().split("/") if len(x) > 2]
+    name = re.sub(r"\.\w+$", "", last[-1]) if last and not _LISTEN.search(last[-1]) else (u.hostname or "").removeprefix("www.").split(".")[0]
+    return re.sub(r"[^a-z0-9]", "", name.replace("radio", "", 1)) or name
+
+
+def places(page, url):
+    """(pagine, script) dove puo' stare il lettore (AddRules.places)."""
+    t = _plain(page)
+    here = ".".join((urllib.parse.urlsplit(url).hostname or "").split(".")[-2:])
+    ours = lambda u: (urllib.parse.urlsplit(u).hostname or "").endswith(here)
+    pages = _whole(url, _FRAME.findall(t) + [u for u in _LINK.findall(t) if _LISTEN.search(u)])
+    scripts = [u for u in _whole(url, _SCRIPT.findall(t)) if ours(u) or _PLAYER.search(u)]
+    return pages[:4], sorted(scripts, key=lambda u: not _PLAYER.search(u))[:10]
+
+
+def read_page(address, kinds=("html",)):
+    """(testo, indirizzo); ("", "") se non risponde o se e' altro."""
     try:
-        with rete.get(address, 8) as r:
-            if "html" not in (r.headers.get("Content-Type") or "").lower():
-                return [], "", ""
-            page, url = r.read(PAGE_BYTES).decode("utf-8", "replace"), r.url
-    except (OSError, ValueError):
-        return [], "", ""
-    title = re.search(r"<title[^>]*>([^<]*)", page, re.I)
-    return streams(page, url), html.unescape(title[1]).strip() if title else "", (urllib.parse.urlsplit(url).hostname or "").removeprefix("www.")
+        with rete.get(address, 7) as r:
+            kind = (r.headers.get("Content-Type") or "").lower()
+            return (r.read(PAGE_BYTES).decode("utf-8", "replace"), r.url) if any(k in kind for k in kinds) else ("", "")
+    except (OSError, ValueError, http.client.HTTPException):
+        return "", ""
 
 
-def discover(address, seconds=12):
-    """La stazione che risponde a un indirizzo scritto a mano, o nella pagina che c'e' li': {url, hls, name, codec, bitrate}; None se non da' suono."""
+def discover(address, seconds=12, listed=None):
+    """La stazione che risponde a un indirizzo scritto a mano, o quella del sito che c'e' li': {url, hls, name, codec, bitrate}; None se non da' suono.
+    [listed](sito, pagina, certo): quelle dell'elenco con quel sito, che si guardano prima di frugare nella pagina."""
     address = address.strip()
     found = answers(address, seconds)
     if found:
         return found
-    for page in [address] if "://" in address else ["https://" + address, "http://" + address]:
-        some, title, site = in_page(page)
-        for u in some:
-            found = answers(u, seconds / 2)
-            if found:
-                return found | {"name": found["name"] or title, "site": site}
+    for first in [address] if "://" in address else ["https://" + address, "http://" + address]:
+        page, url = read_page(first)
+        if page:
+            return in_site(first, page, url, seconds / 2, listed or (lambda *a: []))
     return None
 
 
-def answers(address, seconds):
+def in_site(typed, page, url, seconds, listed):
+    title = re.search(r"<title[^>]*>([^<]*)", page, re.I)
+    title = html.unescape(title[1]).strip() if title else ""
+    site = (urllib.parse.urlsplit(url).hostname or "").removeprefix("www.")
+    tried, name = set(), brand(typed)
+    with ThreadPoolExecutor(8) as pool:
+        def first(some):
+            """Si provano tutti insieme, vale il primo nell'ordine."""
+            some = [u for u in some if not (u in tried or tried.add(u))][:10]
+            tests = [pool.submit(answers, u, seconds, True) for u in some]
+            return next((f for f in (t.result() for t in tests) if f), None)
+
+        def known(sure):
+            some = {s["url"]: s for u in (typed, url) for s in listed(u, sure)}
+            f = first(list(some)[:4])
+            return some[f["url"]] if f else None
+
+        found = known(True)
+        if found:
+            return found
+        found = first(streams(page, url, name))
+        if not found:
+            pages, scripts = places(page, url)
+            read = [x for x in pool.map(read_page, pages) if x[0]]
+            for p, u in read:
+                scripts += places(p, u)[1]
+            code = pool.map(lambda u: read_page(u, ("javascript", "ecmascript", "text/plain", "json")), list(dict.fromkeys(scripts))[:14])
+            # In uno script gli indirizzi partono dalla pagina che lo usa.
+            found = first([s for p, u in read for s in streams(p, u, name)]) or first([s for p, u in code if p for s in streams(p, url, name)])
+        if not found:
+            return known(False)
+        # Certe radio lasciano il nome di fabbrica, o quello del punto del server.
+        named = not re.match(r"/|(?:no|stream|station) ?name$|unspecified", found["name"], re.I) and found["name"]
+        return found | {"name": named or title or found["name"], "site": site}
+
+
+def answers(address, seconds, live=False):
+    """[live]: solo una diretta, non un file che finisce (i podcast di un sito)."""
     for url in [address] if "://" in address else ["https://" + address, "http://" + address]:
         if not rete.playable(url) or not urllib.parse.urlsplit(url).hostname:
             continue
-        s = Stream(dict(url=url, hls=False), once=True)
+        s = Stream(dict(url=url, hls=False), once=True, live=live)
         with s.ready:
             s.ready.wait_for(lambda: s.state != "connecting", seconds)
         s.close()

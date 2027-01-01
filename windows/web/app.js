@@ -34,12 +34,13 @@ function lag() {
 
 function sound() {
   // Il browser vuole un gesto prima di far suonare: qui si arriva sempre da un clic o da un tasto.
-  if (!beat) { try { beat = new RealBeat(audio); beat.gain.gain.value = loud * fade; audio.volume = 1; fx.beat = small.beat = beat; beat.equalize(prefs.eq); } catch (e) { console.warn(e); } }
+  if (!beat) { try { beat = new RealBeat(audio); beat.gain.gain.value = loud * fade * rise; audio.volume = 1; fx.beat = small.beat = beat; beat.equalize(prefs.eq); } catch (e) { console.warn(e); } }
   beat?.context.resume();
 }
 
 let turn = 0;
-async function play(station, queue, from = null) {
+async function play(station, queue, from = null, alarm = false) {
+  if (!alarm) awake();
   now.group = from;
   if (queue) now.queue = queue.slice(0, 5000);
   sound();
@@ -55,7 +56,7 @@ async function play(station, queue, from = null) {
     const first = !prefs.recent.length;
     prefs.recent = [station, ...prefs.recent.filter(r => r.id !== station.id)].slice(0, 30);
     if (first) fillTabs();
-    open(0);
+    if (!cast) open(0);
     poll();
   } catch { if (n === turn) { now.state = 'failed'; paint(); } }
 }
@@ -174,7 +175,7 @@ audio.addEventListener('playing', () => {
 audio.addEventListener('waiting', () => { if (now.state === 'playing') { now.state = 'connecting'; paint(); } });
 for (const e of ['error', 'ended']) audio.addEventListener(e, () => { if (audio.getAttribute('src')) again(); });
 function again() {
-  if (!on() || now.info?.state === 'failed') return;
+  if (cast || !on() || now.info?.state === 'failed') return;
   // Il filo che scarica riprova da solo: qui si riattacca la pagina a quello che c'e'.
   now.state = 'connecting'; now.live = null; paint();
   const id = now.stream, at = position();
@@ -186,8 +187,16 @@ async function poll() {
   if (polling) return;
   polling = true;
   try {
-    const { stream, check } = await api('now', { t: position() });
-    if (stream && stream.id === now.stream) {
+    const before = turn, { stream, check, cast: there } = await api('now', { t: position() });
+    if (cast && !there) {
+      cast = null; castDress();
+      if (on()) now.state = 'paused';
+      toast(T('cast_lost'));
+    } else if (cast) { cast.name = there.name; if (there.level != null && !volume.t2) $('volume').value = there.level; }
+    if (cast && before === turn) {
+      now.info = stream;
+      if (stream.state === 'failed' ? on() : stream.state === 'playing' || stream.state !== 'off' && on()) now.state = stream.state;
+    } else if (!cast && stream && stream.id === now.stream) {
       now.info = stream;
       if (on()) now.song = stream.song;
       if (stream.state === 'failed' && on()) { now.state = 'failed'; now.song = ''; ({ mutes } = await api('state')); drawList(); }
@@ -208,10 +217,11 @@ function status() {
   const s = now.state;
   if (s === 'off') return '';
   if (s === 'connecting') return T('connecting');
-  if (s === 'failed') return T(navigator.onLine ? 'not_answering' : 'no_network');
+  if (ringing) return T('alarm_tone');
+  if (s === 'failed') return T(cast ? 'cast_refused' : navigator.onLine ? 'not_answering' : 'no_network');
   if (s === 'paused') return T(now.stream && now.info?.shift && !now.info.full ? 'held' : 'paused');
   const behind = lag();
-  return [behind ? '−' + clock(behind) : '', now.song || (behind ? '' : T('on_air'))].filter(Boolean).join(' · ');
+  return [cast?.name, behind ? '−' + clock(behind) : '', now.song || (behind ? '' : T('on_air'))].filter(Boolean).join(' · ');
 }
 
 const logos = new Map();
@@ -498,6 +508,8 @@ function settings() {
     button(`${T('country')}: ${countries.map(flagName).join(', ')}`, chooseCountries),
     button(T('add'), addStation),
     button(sleepLabel(), chooseSleep),
+    button(T('alarm'), alarms),
+    button(T('cast'), chooseCast),
     button(T('songs'), songs),
     button(T('backup_save'), saveCopy),
     button(T('backup_read'), readCopy),
@@ -611,17 +623,132 @@ function sleepTick() {
   fade = sleepAt && !over ? Math.min(1, left / FADE) : 1;
   if (over) {
     clearInterval(sleepTimer); sleepAt = 0;
-    // Del tutto, non in pausa: in pausa si scaricherebbe ancora.
-    turn++; api('stop'); feeding?.abort(); audio.removeAttribute('src'); audio.load();
-    Object.assign(now, { state: 'off', stream: 0, song: '', info: null });
-    paint();
+    halt();
   }
   if (fade !== was) volume(Number($('volume').value), silent);
   $('sleep').classList.toggle('on', !!sleepAt); $('sleep').title = sleepLabel(); $('sleep').setAttribute('aria-label', sleepLabel());
 }
+/** Spegne del tutto, non in pausa: in pausa si scaricherebbe ancora. */
+function halt() {
+  awake();
+  turn++; api('stop'); feeding?.abort(); audio.removeAttribute('src'); audio.load();
+  Object.assign(now, { state: 'off', stream: 0, song: '', info: null });
+  paint();
+}
 function chooseSleep() {
   openDialog(sleepLabel(), el('div', { className: 'choices' }, ...(sleepAt ? [button(T('sleep_off'), closing(() => sleep(0)), 'strong')] : []),
     ...SLEEP.map(m => button(T('minutes', m), closing(() => sleep(m))))), end(button(T('close'), closing())));
+}
+
+// ---- sveglia ----
+
+/** L'ora la guarda sveglia.py, che chiama ring. [waking]: sta svegliando qualcuno; [ringing]: la stazione tace e suona il tono. */
+let waking = null, ringing = null, rise = 1;
+const RISE = 45, MUTE = 25, LASTS = 60;
+async function ring(a) {
+  awake();
+  if (cast) await castTo(null, false); // chi dorme e' vicino al computer, non sempre alle casse
+  const me = waking = { station: a.station, born: performance.now(), heard: 0, timer: setInterval(() => wakeTick(me), 500) };
+  rise = 0.05;
+  volume(silent || Number($('volume').value) < 0.4 ? 0.6 : Number($('volume').value));
+  play(a.station, prefs.favorites, null, true);
+  sleep(LASTS);
+  openDialog(`${T('alarm')} · ${a.station.name}`, el('div', { className: 'choices' },
+    button(T('snooze', 10), closing(async () => { halt(); const r = await api('alarms', { snooze: a.station.id }); toast(T('alarm_set', clockTime(r.snooze))); }), 'strong'),
+    button(T('alarm_turn_off'), closing(halt)),
+    button(T('alarm_keep'), closing(awake))));
+}
+/** Il volume sale piano; se la stazione non parte suona un tono fatto qui. */
+function wakeTick(me) {
+  if (waking !== me) return;
+  const t = performance.now();
+  if (!me.heard && (now.state === 'playing' || ringing)) me.heard = t;
+  if (me.heard) rise = Math.min(1, Math.max(0.05, ((t - me.heard) / 1000 / RISE) ** 2));
+  if (!ringing && now.state !== 'playing' && t - me.born > MUTE * 1000) { ringing = tone(); paint(); }
+  loudness();
+}
+function tone() {
+  sound();
+  const c = beat.context, g = c.createGain(), o = c.createOscillator();
+  o.frequency.value = 660; g.gain.value = 0;
+  o.connect(g); g.connect(beat.gain); o.start();
+  const beep = () => { for (const at of [0, 0.25, 0.5]) { const t = c.currentTime + at; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.5, t + 0.02); g.gain.setValueAtTime(0.5, t + 0.14); g.gain.linearRampToValueAtTime(0, t + 0.16); } };
+  beep();
+  const timer = setInterval(beep, 1500);
+  return () => { clearInterval(timer); o.stop(); g.disconnect(); };
+}
+/** Chi ha sentito la sveglia ora comanda la radio: volume suo, e non si spegne piu' da sola dopo un'ora. */
+function awake() {
+  if (!waking) return;
+  clearInterval(waking.timer); waking = null; rise = 1;
+  ringing?.(); ringing = null;
+  sleep(0);
+  volume(cast ? Number($('volume').value) : prefs.volume);
+  if (now.state === 'connecting' && !now.stream) now.state = 'failed';
+  paint();
+}
+
+const clockTime = ms => new Date(ms).toLocaleTimeString(document.documentElement.lang, { hour: '2-digit', minute: '2-digit' });
+const dayName = (i, weekday = 'short') => new Date(2024, 0, 1 + i).toLocaleDateString(document.documentElement.lang, { weekday }); // il 1/1/2024 era lunedi'
+const daysText = d => d === 127 ? T('alarm_every') : d ? [0, 1, 2, 3, 4, 5, 6].filter(i => d >> i & 1).map(i => dayName(i)).join(' ') : T('alarm_once');
+async function alarms() {
+  const r = await api('alarms');
+  if (!r.alarms.length && !r.snooze) return editAlarm(null);
+  openDialog(T('alarm'), el('div', { className: 'choices songs' },
+    ...(r.snooze ? [button(T('snoozed', clockTime(r.snooze)), closing(async () => { await api('alarms', { snooze: null }); alarms(); }))] : []),
+    ...r.alarms.map(a => el('button', { onclick: () => editAlarm(a) }, el('b', { textContent: clockTime(new Date(2024, 0, 1, a.h, a.m)) }),
+      el('small', { textContent: [a.next ? '' : T('alarm_off'), daysText(a.days), a.station.name].filter(Boolean).join(' · ') }))),
+    button(T('alarm_new'), () => editAlarm(null))), end(button(T('close'), closing())));
+}
+function editAlarm(a) {
+  const list = [...new Map([a?.station, now.station, prefs.last, ...prefs.favorites, ...prefs.recent].filter(Boolean).map(s => [s.id, s])).values()];
+  if (!list.length) return toast(T('alarm_no_station'));
+  const label = key => T(key, '').replace(/[\s:]+$/, ''), two = n => String(n).padStart(2, '0');
+  const time = el('input', { type: 'time', required: true, value: a ? `${two(a.h)}:${two(a.m)}` : '07:00', ariaLabel: label('alarm_time') });
+  const days = [0, 1, 2, 3, 4, 5, 6].map(i => el('input', { type: 'checkbox', checked: !!(a && a.days >> i & 1) }));
+  const station = el('select', { ariaLabel: label('alarm_station') }, ...list.map(s => el('option', { value: s.id, textContent: s.name })));
+  const keep = async (on = true) => {
+    const [h, m] = time.value.split(':').map(Number);
+    const r = await api('alarms', { save: { id: a?.id ?? 0, h, m, days: days.reduce((d, b, i) => d | (b.checked ? 1 << i : 0), 0), on, station: station.value } });
+    const next = on && r.alarms.find(x => x.h === h && x.m === m && x.next)?.next;
+    if (next) toast(T('alarm_set', new Date(next).toLocaleString(document.documentElement.lang, { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })));
+  };
+  const form = el('form', { className: 'add' }, el('div', { className: 'alarm' }, time, station), el('p', { textContent: label('alarm_days') }),
+    el('div', { className: 'days' }, ...days.map((b, i) => el('label', { title: dayName(i, 'long') }, b, dayName(i)))), el('p', { textContent: T('alarm_note') }),
+    end(...(a ? [el('button', { type: 'button', textContent: T('remove'), onclick: closing(() => api('alarms', { remove: a.id })) })] : []),
+      ...(a?.next ? [el('button', { type: 'button', textContent: T('alarm_turn_off'), onclick: closing(() => keep(false)) })] : []),
+      el('button', { type: 'button', textContent: T('cancel'), onclick: closing() }), button(T('save'), null, 'strong')));
+  form.onsubmit = e => { e.preventDefault(); dialog.close(); keep().catch(() => {}); };
+  openDialog(T(a ? 'alarm' : 'alarm_new'), form);
+  time.focus();
+}
+
+// ---- Chromecast ----
+
+/** {name} mentre si ascolta su un Chromecast: qui non passa suono, lo stato lo dice lui. */
+let cast = null;
+async function castTo(device, go = true) {
+  const s = now.station, was = on();
+  turn++; feeding?.abort(); audio.removeAttribute('src'); audio.load();
+  Object.assign(now, { state: s ? 'paused' : 'off', stream: 0, song: '', info: null, live: null });
+  await api('cast', { id: device?.id });
+  cast = device && { name: device.name };
+  castDress();
+  if (!cast) volume(prefs.volume);
+  if (go && was) play(s, null, now.group); else paint();
+}
+function castDress() {
+  $('cast').classList.toggle('on', !!cast); $('cast').title = cast ? T('cast_on', cast.name) : T('cast');
+  if (beat) fx.beat = small.beat = cast ? fakeBeat : beat;
+}
+async function chooseCast() {
+  const box = el('div', { className: 'choices' }), here = cast ? [button(T('cast_here'), closing(() => castTo(null)))] : [];
+  box.append(...here, el('p', { textContent: T('cast_looking') }));
+  openDialog(cast ? T('cast_on', cast.name) : T('cast'), box, end(button(T('close'), closing())));
+  let found = [];
+  try { found = await api('cast_look'); } catch { /* come se non ci fosse nessuno */ }
+  found = found.filter(d => d.name !== cast?.name);
+  box.replaceChildren(...here, ...(found.length ? found.map(d => button(d.model ? `${d.name} · ${d.model}` : d.name, closing(() => castTo(d)))) : [el('p', { textContent: T('cast_none') })]));
 }
 
 // ---- gruppi, cronologia, una stazione ----
@@ -741,16 +868,19 @@ let loud = 1, fade = 1, silent = false;
 function volume(v, muted = false) {
   loud = muted ? 0 : v * v; // all'orecchio e' piu' graduale cosi'
   silent = muted;
-  if (beat) beat.gain.gain.value = loud * fade; else audio.volume = loud * fade;
+  loudness();
   $('volume').value = v;
   set($('silence'), muted || !v ? 'silent' : 'volume', T('mute_audio'));
 }
-$('volume').oninput = e => { const v = Number(e.target.value); volume(v); clearTimeout(volume.t); volume.t = setTimeout(() => save({ volume: v }), 500); };
-$('silence').onclick = () => volume(Number($('volume').value), !silent);
+const loudness = () => { const v = loud * fade * rise; if (beat) beat.gain.gain.value = v; else audio.volume = v; };
+/** Il volume del Chromecast e' suo: non tocca quello di qui. */
+function castVolume(v) { clearTimeout(volume.t2); volume.t2 = setTimeout(() => { volume.t2 = 0; api('cast_volume', { v }); }, 150); }
+$('volume').oninput = e => { const v = Number(e.target.value); volume(v); if (cast) return castVolume(v); clearTimeout(volume.t); volume.t = setTimeout(() => save({ volume: v }), 500); };
+$('silence').onclick = () => { volume(Number($('volume').value), !silent); if (cast) castVolume(silent ? 0 : Number($('volume').value)); };
 $('play').onclick = toggle; $('next').onclick = () => step(1); $('previous').onclick = () => step(-1);
 $('back').onclick = rewind; $('live').onclick = goLive;
 $('star').onclick = () => favorite(now.station || prefs.last);
-$('sleep').onclick = chooseSleep; $('more').onclick = () => more(now.station || prefs.last);
+$('sleep').onclick = chooseSleep; $('cast').onclick = chooseCast; $('more').onclick = () => more(now.station || prefs.last);
 $('settings').onclick = settings; $('styles').onclick = chooseStyle; $('equalizer').onclick = equalizer; $('country').onclick = chooseCountries;
 $('search').oninput = () => { clearTimeout(search.t); search.t = setTimeout(() => { fillTabs(); if (!lists && !$('search').value.trim()) load(); else pick(); }, 250); };
 addEventListener('keydown', e => {

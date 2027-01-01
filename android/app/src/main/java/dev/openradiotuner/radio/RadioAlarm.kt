@@ -44,6 +44,17 @@ internal object AlarmRules {
         return if (next(today, now) != null) today else today.copy(date = now.toLocalDate().plusDays(1).toString())
     }
 
+    const val SNOOZE_MIN = 10
+    /** Il posticipo e' una sveglia in piu', che nell'elenco non c'e'. */
+    const val SNOOZED = -1
+
+    /** Fra dieci minuti, al minuto intero. */
+    fun snooze(s: Station, now: ZonedDateTime): Alarm = now.plusMinutes(SNOOZE_MIN.toLong()).let { Alarm(SNOOZED, it.hour, it.minute, 0, s, date = it.toLocalDate().toString()) }
+
+    /** Il volume sale piano, come si sente: dal quasi niente al pieno in [RISE_MS]. */
+    fun rise(ms: Long): Float = (ms.toFloat() / RISE_MS).coerceIn(0f, 1f).let { maxOf(0.05f, it * it) }
+    const val RISE_MS = 45_000L
+
     fun write(list: List<Alarm>): String = JSONArray().apply {
         list.forEach { put(JSONObject().put("id", it.id).put("h", it.hour).put("m", it.minute).put("days", it.days).put("on", it.on).put("date", it.date).put("station", it.station.toJson())) }
     }.toString()
@@ -65,6 +76,7 @@ internal object AlarmRules {
 internal object RadioAlarm {
     const val ACTION = "dev.openradiotuner.ALARM"
     private const val KEY = "radio_alarms"
+    private const val KEY_SNOOZE = "radio_alarm_snooze"
     /** Nessuno la ferma: dopo tanto si spegne. */
     const val LASTS_MIN = 60
 
@@ -77,6 +89,22 @@ internal object RadioAlarm {
     fun delete(c: Context, id: Int) = write(c, all(c).filter { it.id != id })
     fun newId(c: Context) = (all(c).maxOfOrNull { it.id } ?: 0) + 1
 
+    /** Il posticipo che deve ancora suonare. */
+    fun snoozed(c: Context): Alarm? = AlarmRules.read(AppPrefs.prefs(c).getString(KEY_SNOOZE, null)).firstOrNull()?.takeIf { AlarmRules.next(it, ZonedDateTime.now()) != null }
+
+    /** «Ancora 10 minuti»: la radio tace e poi risuona. */
+    fun snooze(c: Context) {
+        val s = Radio.station ?: return
+        if (!Radio.alarming) return
+        setSnooze(c, AlarmRules.snooze(s, ZonedDateTime.now()))
+        Radio.stop("posticipo")
+    }
+
+    fun setSnooze(c: Context, a: Alarm?) {
+        AppPrefs.prefs(c).edit().putString(KEY_SNOOZE, a?.let { AlarmRules.write(listOf(it)) }).commit()
+        schedule(c)
+    }
+
     private fun write(c: Context, list: List<Alarm>) {
         // Subito su disco: se il telefono si spegne la sveglia non si deve perdere.
         AppPrefs.prefs(c).edit().putString(KEY, AlarmRules.write(list)).commit()
@@ -86,7 +114,7 @@ internal object RadioAlarm {
     /** Dice ad Android la prossima. Da rifare dopo un riavvio, un cambio d'ora o di fuso. */
     fun schedule(c: Context) {
         val am = c.getSystemService(AlarmManager::class.java)
-        val next = AlarmRules.next(all(c), ZonedDateTime.now())
+        val next = AlarmRules.next(all(c) + listOfNotNull(snoozed(c)), ZonedDateTime.now())
         val call = PendingIntent.getBroadcast(c, 0, Intent(c, AlarmReceiver::class.java).setAction(ACTION).putExtra("id", next?.first?.id ?: 0),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         if (next == null || !allowed(c)) { am.cancel(call); return }
@@ -97,11 +125,13 @@ internal object RadioAlarm {
     }
 
     fun fire(c: Context, id: Int) {
-        val a = all(c).firstOrNull { it.id == id && it.on }
+        val late = AlarmRules.read(AppPrefs.prefs(c).getString(KEY_SNOOZE, null))
+        val a = (all(c) + late).firstOrNull { it.id == id && it.on }
         if (a != null) {
             Diag.log("Sveglia: suona ${a.station.name}")
             Radio.play(a.station, RadioPrefs.favorites(c), true)
             RadioSleep.start(LASTS_MIN)
+            if (late.isNotEmpty()) AppPrefs.prefs(c).edit().remove(KEY_SNOOZE).apply() // e' questa, o una che viene prima
         }
         schedule(c)
     }

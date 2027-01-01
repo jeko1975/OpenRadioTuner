@@ -130,7 +130,7 @@ Sono i byte ricevuti davvero: ascolto, prova delle stazioni, elenchi e loghi.</s
     <string name="radio_add">Aggiungi una radio</string>
     <string name="radio_add_url">Indirizzo del flusso o del sito</string>
     <string name="radio_add_name">Nome</string>
-    <string name="radio_add_hint">Per le radio che mancano dall’elenco: l’indirizzo del loro flusso. A volte basta la pagina del sito. Se il nome comincia come quello di un’emittente, compare anche fra i suoi canali tematici.</string>
+    <string name="radio_add_hint">Per le radio che mancano dall’elenco: l’indirizzo del loro flusso. Di solito basta il sito della radio. Se il nome comincia come quello di un’emittente, compare anche fra i suoi canali tematici.</string>
     <string name="radio_add_none">A questo indirizzo non risponde nessuna radio</string>
     <string name="radio_add_ok">Aggiungi</string>
     <string name="radio_remove">Togli</string>
@@ -153,7 +153,7 @@ Sono i byte ricevuti davvero: ascolto, prova delle stazioni, elenchi e loghi.</s
     <string name="radio_alarm_turn_on">Accendi</string>
     <string name="radio_alarm_turn_off">Spegni</string>
     <string name="radio_alarm_tone">La stazione non risponde: suona il tono di riserva</string>
-    <string name="radio_alarm_note">Suona col volume delle sveglie e si spegne da sola dopo un’ora. Se la stazione non risponde suona un tono.</string>
+    <string name="radio_alarm_note">Suona col volume delle sveglie, che sale piano, e si spegne da sola dopo un’ora. Se la stazione non risponde suona un tono.</string>
     <string name="radio_alarm_allow">Per svegliarti all’ora esatta Android chiede il tuo permesso: accendi «Sveglie e promemoria» per OpenRadioTuner.</string>
     <string name="radio_alarm_open">Apri le impostazioni</string>
     <string name="radio_alarm_no_station">Prima serve una stazione: ascoltane una o mettila fra le preferite</string>
@@ -186,4 +186,17 @@ Sono i byte ricevuti davvero: ascolto, prova delle stazioni, elenchi e loghi.</s
     <string name="radio_backup_got">Preferite aggiunte: %1$d. C’erano già: %2$d</string>
     <string name="radio_backup_bad">In questo file non ci sono stazioni</string>
     <string name="radio_backup_fail">Non riesco a scrivere il file</string>
+    <string name="radio_snooze">Ancora %1$d minuti</string>
+    <string name="radio_snoozed">Rimandata alle %1$s: tocca per annullare</string>
+    <string name="radio_alarm_keep">Continua ad ascoltare</string>
+    <string name="radio_bluetooth">Riparte col Bluetooth dell’auto, se suonava quando si è scollegato</string>
+    <string name="radio_bluetooth_which">Il Bluetooth della tua auto</string>
+    <string name="radio_bluetooth_none">Nessun dispositivo audio: accendi il Bluetooth e abbina prima l’auto</string>
+    <string name="radio_bluetooth_allow">Senza questo permesso l’app non può sapere quando si collega il Bluetooth dell’auto</string>
+    <string name="radio_cast">Trasmetti su…</string>
+    <string name="radio_cast_on">In ascolto su %1$s</string>
+    <string name="radio_cast_here">Questo telefono</string>
+    <string name="radio_cast_looking">Cerco i Chromecast nella tua rete…</string>
+    <string name="radio_cast_none">Nessun Chromecast trovato: deve essere sullo stesso Wi-Fi del telefono</string>
+    <string name="radio_cast_refused">Il Chromecast non riesce a suonare questa stazione</string>
 </resources>

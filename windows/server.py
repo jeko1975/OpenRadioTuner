@@ -6,16 +6,19 @@ import time
 import urllib.parse
 import uuid
 import webbrowser
+from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import copia
+import sveglia
+import trasmetti
 from elenco import MINE, Check, Directory, plain, read_json, write_json
 from flusso import Stream, discover, plays
 
 TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
          ".json": "application/json; charset=utf-8", ".svg": "image/svg+xml", ".woff2": "font/woff2"}
-BASIC = {"countries": [""], "country": None, "favorites": [], "last": None, "style": "classic", "volume": 0.8, "tab": None, "eq": [0] * 7, "groups": [], "recent": []}
+BASIC = {"countries": [""], "country": None, "favorites": [], "last": None, "style": "classic", "volume": 0.8, "tab": None, "eq": [0] * 7, "groups": [], "recent": [], "alarms": [], "snooze": None}
 RECENT, SONGS = 30, 300
 
 
@@ -28,10 +31,12 @@ class Radio:
         Path(data).mkdir(parents=True, exist_ok=True)
         self.prefs = BASIC | read_json(self.file, {})
         self.directory = Directory(Path(data), json.loads((self.web / "comuni.json").read_text(encoding="utf-8")))
-        self.directory.remember([s for s in [*self.prefs["favorites"], self.prefs["last"], *self.prefs["recent"]] if s])
+        self.directory.remember([s for s in [*self.prefs["favorites"], self.prefs["last"], *self.prefs["recent"], *(a["station"] for a in self.alarms())] if s])
         self.songs_file = Path(data) / "brani.json"
         self.songs = read_json(self.songs_file, [])
         self.ask_file = lambda name: None  # la finestra di Windows per scegliere dove salvare (openradiotuner.py)
+        self.ring = lambda alarm: None  # la pagina che fa suonare la sveglia (openradiotuner.py)
+        self.cast, self.devices = None, {}
         self.check = Check(self.directory, plays)
         self.stream, self.lock = None, threading.Lock()
 
@@ -54,7 +59,7 @@ class Radio:
             return {i: m["t"] for i, m in self.directory.mutes.items()}
 
     def api_save(self, q):
-        self.save(**{k: v for k, v in q.items() if k in BASIC and k not in ("favorites", "last", "recent")} | ({"groups": copia.groups_of(q["groups"])} if "groups" in q else {}))
+        self.save(**{k: v for k, v in q.items() if k in BASIC and k not in ("favorites", "last", "recent", "alarms", "snooze")} | ({"groups": copia.groups_of(q["groups"])} if "groups" in q else {}))
         return self.api_state(q)
 
     def api_favorite(self, q):
@@ -86,9 +91,15 @@ class Radio:
 
     def api_add(self, q):
         """Aggiunge alle preferite la radio che risponde a quell'indirizzo; {} se non risponde. Lo stesso indirizzo cambia solo nome."""
-        found = discover(str(q["url"]))
+        found = discover(str(q["url"]), listed=lambda address, sure: self.directory.at(self.countries(), address, sure))
         if not found:
             return {}
+        if "id" in found:  # c'e' gia' nell'elenco: e' quella, col suo nome o con quello scelto
+            s = found | ({"name": " ".join(str(q["name"]).split())[:100]} if str(q.get("name") or "").strip() else {})
+            have = self.prefs["favorites"]
+            self.save(favorites=[s if f["id"] == s["id"] else f for f in have] if any(f["id"] == s["id"] for f in have) else have + [s])
+            self.directory.remember([s])
+            return {"station": s, "favorites": self.prefs["favorites"]}
         old = next((f for f in self.mine() if f["url"] == found["url"]), None)
         name = " ".join((str(q.get("name") or "") or found["name"] or urllib.parse.urlsplit(found["url"]).hostname).split())[:100]
         s = dict(id=old["id"] if old else MINE + str(uuid.uuid4()), logo="", country=str(q.get("country") or ""), place="", tags="", site="") | found | {"name": name}
@@ -100,16 +111,25 @@ class Radio:
     def api_play(self, q):
         s = self.directory.known[q["id"]]
         with self.lock:
-            old, self.stream = self.stream, Stream(s, self.directory)
+            old, self.stream = self.stream, None if self.cast else Stream(s, self.directory)
             new = self.stream
         if old:
             old.close()
+        if self.cast:
+            self.cast.play(s)
         self.save(last=s, recent=([s] + [r for r in self.prefs["recent"] if r["id"] != s["id"]])[:RECENT])
-        return {"id": new.id}
+        return {"id": new.id if new else 0}
 
     def api_now(self, q):
         s, c = self.stream, self.check
-        out = {"check": {"running": c.running, "total": c.total, "done": c.done, "mute": c.mute, "ended": c.ended}, "stream": None}
+        out = {"check": {"running": c.running, "total": c.total, "done": c.done, "mute": c.mute, "ended": c.ended}, "stream": None, "cast": None}
+        cast = self.cast
+        if cast and cast.state == "lost":
+            self.cast = cast = None
+        if cast:
+            out["cast"] = {"name": cast.device["name"], "level": cast.level}
+            out["stream"] = cast.info()
+            return out
         if s:
             out["stream"] = s.info(float(q.get("t") or 0))
             self.heard(s.station["name"], out["stream"]["song"])
@@ -172,7 +192,62 @@ class Radio:
             old, self.stream = self.stream, None
         if old:
             old.close()
+        if self.cast:
+            self.cast.stop()
         return {}
+
+    def close(self):
+        self.api_stop({})
+        if self.cast:
+            self.cast.close()
+
+    # ---- Chromecast ----
+
+    def api_cast_look(self, q):
+        """Chi c'e' in rete: si cerca solo quando si apre la scelta."""
+        self.devices |= {d["id"]: d for d in trasmetti.look()}
+        return list(self.devices.values())
+
+    def api_cast(self, q):
+        """Da qui in poi si ascolta li'; senza id, di nuovo sul computer. Che cosa suonare lo dice la pagina con play."""
+        new = self.devices[q["id"]] if q.get("id") else None
+        self.api_stop({})
+        old, self.cast = self.cast, trasmetti.Cast(new) if new else None
+        if old:
+            old.close()
+        return {}
+
+    def api_cast_volume(self, q):
+        if self.cast:
+            self.cast.volume(q["v"])
+        return {}
+
+    # ---- sveglie ----
+
+    def alarms(self):
+        return self.prefs["alarms"] + ([self.prefs["snooze"]] if self.prefs["snooze"] else [])
+
+    def wake(self, alarm):
+        """E' l'ora (Clock). Un posticipo ancora da suonare finisce qui."""
+        self.save(snooze=None)
+        self.ring(alarm)
+
+    def api_alarms(self, q):
+        """Le sveglie con la prossima volta (ms); prima, se lo si chiede, ne salva una, la toglie, la accende o la posticipa."""
+        now = datetime.now()
+        have = self.prefs["alarms"]
+        if "save" in q:
+            a = sveglia.clean(q["save"] | {"station": self.directory.known[q["save"]["station"]]})
+            a = sveglia.armed(a, now) if a["on"] else a
+            a["id"] = a["id"] or max((x["id"] for x in have), default=0) + 1
+            self.save(alarms=sorted([x for x in have if x["id"] != a["id"]] + [a], key=lambda x: (x["h"], x["m"])))
+        elif "remove" in q:
+            self.save(alarms=[x for x in have if x["id"] != q["remove"]])
+        elif "snooze" in q:
+            self.save(snooze=sveglia.snoozed(self.directory.known[q["snooze"]], now) if q["snooze"] else None)
+        when = lambda a: (t := a and sveglia.following(a, now)) and int(t.timestamp() * 1000)
+        late = self.prefs["snooze"]
+        return {"alarms": [a | {"next": when(a)} for a in self.prefs["alarms"]], "snooze": when(late) if late else None}
 
     def api_check(self, q):
         if self.check.running:
@@ -276,4 +351,5 @@ class Handler(BaseHTTPRequestHandler):
 def start(radio):
     s = Server(radio)
     threading.Thread(target=s.serve_forever, daemon=True).start()
+    sveglia.Clock(radio.alarms, radio.wake)
     return s

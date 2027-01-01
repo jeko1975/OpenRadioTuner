@@ -48,6 +48,12 @@ class DebugRadioActivity : Activity() {
             // Come se Android Auto si scollegasse e tornasse: il DHU non lo fa a comando.
             "auto_via" -> dev.openradiotuner.radio.RadioResume.onConnection(false)
             "auto_torna" -> dev.openradiotuner.radio.RadioResume.onConnection(true)
+            // Come se il Bluetooth dell'auto se ne andasse e tornasse.
+            "bt_via" -> dev.openradiotuner.radio.RadioResume.onBluetooth(false)
+            "bt_torna" -> dev.openradiotuner.radio.RadioResume.onBluetooth(true)
+            "cerca_cast" -> dev.openradiotuner.radio.RadioCast.look { Diag.log("Chromecast trovati: $it") }
+            "cast" -> dev.openradiotuner.radio.RadioCast.look { l -> l.firstOrNull { it.model == "Prova" }?.let { dev.openradiotuner.radio.RadioCast.quiet(); dev.openradiotuner.radio.RadioCast.open(it) } }
+            "qui" -> dev.openradiotuner.radio.RadioCast.leave()
             "indietro" -> Radio.step(-1)
             "prova" -> RadioDirectory.lists(this, RadioPrefs.country(this)) { l -> dev.openradiotuner.radio.RadioCheck.start(this, l?.all.orEmpty().let { a -> intent.getIntExtra("n", 0).let { n -> if (n > 0) a.take(n) else a } }) {} }
             "loghi" -> RadioDirectory.lists(this, RadioPrefs.country(this)) { l ->

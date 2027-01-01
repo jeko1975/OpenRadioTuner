@@ -22,6 +22,7 @@ import dev.openradiotuner.RadioApp
 import dev.openradiotuner.radio.FakeBeat
 import dev.openradiotuner.radio.Radio
 import dev.openradiotuner.radio.RadioAdd
+import dev.openradiotuner.radio.RadioBluetooth
 import dev.openradiotuner.radio.RadioCheck
 import dev.openradiotuner.radio.RadioData
 import dev.openradiotuner.radio.RadioDirectory
@@ -49,6 +50,7 @@ internal object SettingsUi {
             a.getString(R.string.radio_add) to { add(a) },
             ExtrasUi.sleepLabel(a) to { ExtrasUi.sleep(a) },
             a.getString(R.string.radio_alarm) to { ExtrasUi.alarms(a) },
+            a.getString(R.string.radio_cast) to { CastUi.choose(a) },
             a.getString(R.string.radio_songs) to { ExtrasUi.songs(a) },
             a.getString(R.string.radio_backup_save) to { ExtrasUi.save(a) },
             a.getString(R.string.radio_backup_read) to { ExtrasUi.read(a) },
@@ -187,14 +189,38 @@ internal object SettingsUi {
     private fun chooseListening(a: Activity) {
         val rows = listOf<Triple<Int, Boolean, (Boolean) -> Unit>>(
             Triple(R.string.radio_auto_resume, RadioResume.enabled(a)) { RadioResume.enable(a, it) },
+            Triple(R.string.radio_bluetooth, RadioBluetooth.enabled(a)) { if (it) bluetooth(a) else RadioBluetooth.choose(a, emptySet()) },
             Triple(R.string.radio_light, RadioLight.enabled(a)) { RadioLight.enable(a, it) },
             Triple(R.string.radio_shift, RadioShift.enabled(a)) { RadioShift.enable(a, it) },
         )
-        AlertDialog.Builder(a)
+        listening = AlertDialog.Builder(a)
             .setTitle(R.string.radio_listen)
             .setMultiChoiceItems(rows.map { a.getString(it.first) }.toTypedArray(), BooleanArray(rows.size) { rows[it].second }) { _, i, on -> rows[i].third(on) }
             .setPositiveButton(android.R.string.ok, null)
+            .setOnDismissListener { listening = null }
             .show()
+    }
+    private var listening: AlertDialog? = null
+
+    private const val BLUETOOTH = 81
+
+    /** Con quale Bluetooth riparte. Da Android 12 prima serve il permesso; senza, non si accende niente. */
+    private fun bluetooth(a: Activity) {
+        listening?.dismiss()
+        if (!RadioBluetooth.allowed(a)) return a.requestPermissions(arrayOf(android.Manifest.permission.BLUETOOTH_CONNECT), BLUETOOTH)
+        val all = RadioBluetooth.paired(a)
+        if (all.isEmpty()) { AlertDialog.Builder(a).setTitle(R.string.radio_bluetooth_which).setMessage(R.string.radio_bluetooth_none).setPositiveButton(android.R.string.ok, null).show(); return }
+        val chosen = RadioBluetooth.chosen(a)
+        val on = BooleanArray(all.size) { all[it].first in chosen }
+        AlertDialog.Builder(a).setTitle(R.string.radio_bluetooth_which)
+            .setMultiChoiceItems(all.map { it.second }.toTypedArray(), on) { _, i, yes -> on[i] = yes }
+            .setPositiveButton(R.string.radio_save) { _, _ -> RadioBluetooth.choose(a, all.filterIndexed { i, _ -> on[i] }.map { it.first }.toSet()) }
+            .setNegativeButton(android.R.string.cancel, null).show()
+    }
+
+    fun allowed(a: Activity, code: Int, yes: Boolean) {
+        if (code != BLUETOOTH) return
+        if (yes) bluetooth(a) else toast(a.getString(R.string.radio_bluetooth_allow))
     }
 
     /** Una o piu' nazioni (di base quella di Android): quelle nuove si scaricano subito. Nessuna = come Android. */

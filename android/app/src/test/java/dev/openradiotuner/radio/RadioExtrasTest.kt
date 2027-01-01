@@ -38,6 +38,16 @@ class RadioExtrasTest {
         assertEquals(emptyList<Alarm>(), AlarmRules.read("rotto"))
     }
 
+    @Test fun `posticipo e volume che sale`() {
+        val z = AlarmRules.snooze(s("a"), at("2027-01-01T23:55:40+01:00"))
+        assertEquals("2027-01-02T00:05+01:00[Europe/Rome]", AlarmRules.next(z, at("2027-01-01T23:55:40+01:00")).toString())
+        assertNull("gia' suonato", AlarmRules.next(z, at("2027-01-02T00:05:00+01:00")))
+        assertEquals(listOf(z), AlarmRules.read(AlarmRules.write(listOf(z))))
+        val v = (0..60).map { AlarmRules.rise(it * 1000L) }
+        assertEquals(v.sorted(), v)
+        assertTrue(v[0] > 0 && v[10] < 0.1f && v[45] == 1f)
+    }
+
     @Test fun cronologia() {
         assertEquals(listOf("b", "a", "c"), HistoryRules.stations(listOf(s("a"), s("b"), s("c")), s("b")).map { it.id })
         val one = HistoryRules.songs(emptyList(), Heard(1, "Radio Uno", "A - B"))
@@ -81,5 +91,27 @@ class RadioExtrasTest {
         assertTrue(AddRules.streams("<html>", "https://r.it").isEmpty())
         assertEquals("https://r.it/a" to "Radio X", AddRules.shared("Radio X - https://r.it/a"))
         assertNull(AddRules.shared("ciao"))
+    }
+
+    @Test fun `dove sta il lettore`() {
+        val page = """<iframe src="https://play.it/1"></iframe><a href="/ascolta-la-radio/">x</a><a href="/news/ascolta-chi-parla/articolo/">y</a>
+            <script src="/js/menu.js"></script><script src="https://cdn.it/player.js"></script><script src="https://www.google.com/player.js"></script>"""
+        assertEquals(listOf("https://play.it/1", "https://www.r.it/ascolta-la-radio/") to listOf("https://cdn.it/player.js", "https://www.r.it/js/menu.js"), AddRules.places(page, "https://www.r.it/"))
+        assertEquals(listOf("zeta", "fip", "subasio", "radio"), listOf("https://www.radiozeta.it", "https://r.fr/fip", "https://www.radiosubasio.it/player/", "https://radio.it/").map(AddRules::brand))
+        // Un sito con piu' canali: prima quello che si chiama come la pagina.
+        assertEquals("https://s.fr/fip/fip.m3u8", AddRules.streams("""'https://s.fr/inter/a.m3u8' `https://s.fr/fip/fip.m3u8`""", "https://r.fr/fip").first())
+        assertEquals("Radio X", AddRules.named("/live-128", "Radio X"))
+    }
+
+    @Test fun `il sito di una radio dell'elenco`() {
+        fun st(name: String, site: String) = Station(name, name, "http://x/$name", site = site)
+        val all = listOf(st("RTL 102.5", "rtl.it"), st("Radio Zeta", "play.rtl.it"), st("Radio Zeta Due", "rtl.it"), st("Altra", "altra.it"))
+        fun at(url: String, sure: Boolean = true) = AddRules.listed(url, all, sure).map { it.name }
+        assertEquals(listOf("RTL 102.5", "Radio Zeta", "Radio Zeta Due"), at("https://www.rtl.it/"))
+        assertEquals(listOf("Radio Zeta", "Radio Zeta Due", "RTL 102.5"), at("https://radiozeta.rtl.it"))
+        assertEquals(emptyList<String>(), at("https://rtl.it/notizie"))
+        assertEquals(3, at("https://rtl.it/notizie", false).size)
+        assertEquals(listOf("Radio Zeta", "Radio Zeta Due"), at("https://rtl.it/zeta"))
+        assertEquals(emptyList<String>(), at("https://sconosciuta.it"))
     }
 }

@@ -152,6 +152,23 @@ class Family:
         w = [plain(x) for x in re.split(r"[^\w+]+", s["name"].replace("+", " plus "))]
         return [x for x in w if x and x != "radio"]
 
+    def at(self, address, stations, sure):
+        """Le radio di [stations] che hanno quel sito, prima quella che si chiama come l'indirizzo. [sure]: se l'indirizzo e' di una
+        pagina interna, solo quelle che si chiamano come la pagina (RadioFamily.at)."""
+        u = urllib.parse.urlsplit(address)
+        where = self.home({"site": site(address)})
+        some = [x for x in stations if self.home(x) == where] if where else []
+        if not some or len(some) > self.MOST:
+            return []
+        last = [x for x in u.path.split("/") if len(x) > 2]
+        called = []
+        for n in [re.sub(r"\.\w+$", "", last[-1])] if last else [site(address).split(".")[0], where.split(".")[0]]:
+            n = plain(n).replace("radio", "", 1)
+            like = [(plain(x["name"]).replace("radio", "", 1), x) for x in some]
+            called += [x for p, x in like if p == n] + [x for p, x in like if len(n) > 1 and n in p and p != n]
+        called = list({x["id"]: x for x in called}.values())
+        return called if last and sure else called + [x for x in some if x not in called]
+
     def of(self, s, stations):
         """Con lei compresa se e' nell'elenco, prima le piu' ascoltate; vuoto se e' sola."""
         def starts(w, m):
@@ -347,6 +364,11 @@ class Directory:
             found = search(self.extra, text) + list(parse(self.get(query("", text))).values())
             self.remember(found)
         return found
+
+    def at(self, countries, address, sure):
+        """Le radio con quel sito, dagli elenchi gia' scaricati: alla rete non si chiede niente."""
+        have = [self.loaded.get(c) or read_json(self.folder / f"elenco_{c or 'mondo'}.json", None) for c in countries]
+        return self.family_of.at(address, [s for h in have if h for s in h["stations"] if s["id"] not in self.mutes], sure)
 
     def family(self, s, mine=()):
         """Gli altri canali della stessa emittente, dagli elenchi gia' scaricati: non si chiede niente alla rete."""

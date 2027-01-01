@@ -90,10 +90,10 @@ nav button.on { background: var(--accent); color: var(--ink); font-weight: 600; 
 #play:hover { transform: scale(1.05); }
 #live { height: 30px; padding: 0 12px; font-size: 13px; margin-left: 4px; }
 #live.on { background: var(--accent); color: var(--ink); font-weight: 600; opacity: 1; }
-#loud { display: flex; align-items: center; gap: 6px; justify-self: end; width: min(240px, 100%); }
-#equalizer, #sleep { min-width: 36px; color: #C8D0DA; }
+#loud { display: flex; align-items: center; gap: 6px; justify-self: end; width: min(282px, 100%); }
+#equalizer, #sleep, #cast { min-width: 36px; color: #C8D0DA; }
 #more { min-width: 30px; color: var(--muted); }
-#equalizer.on, #sleep.on { color: var(--accent); }
+#equalizer.on, #sleep.on, #cast.on { color: var(--accent); }
 input[type=range] { flex: 1; min-width: 0; accent-color: var(--accent); }
 
 dialog { background: #1A2029; color: #fff; border: 0; border-radius: 18px; padding: 22px; width: min(680px, 92vw); max-height: 88vh; box-shadow: 0 20px 60px #000a; }
@@ -125,6 +125,13 @@ dialog .songs { overflow-y: auto; max-height: 60vh; }
 .checks input { accent-color: var(--accent); }
 .add { display: grid; gap: 10px; }
 .add input { background: var(--chip); border: 0; border-radius: 12px; height: 46px; padding: 0 14px; color: #fff; font: inherit; min-width: 0; outline-offset: -2px; user-select: text; }
+.alarm { display: grid; grid-template-columns: 130px 1fr; gap: 10px; }
+.alarm select { background: var(--chip); border: 0; border-radius: 12px; height: 46px; padding: 0 12px; color: #fff; font: inherit; min-width: 0; outline-offset: -2px; }
+.alarm select option { background: #1b212a; }
+.alarm input { color-scheme: dark; }
+.days { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.days label { display: flex; gap: 6px; align-items: center; }
+.days input { height: 18px; accent-color: var(--accent); }
 .add p { margin: 4px 2px 0; }
 .add .end { margin-top: 8px; }
 #toast { position: fixed; left: 50%; bottom: 100px; transform: translateX(-50%); background: #E6EBF2; color: #10151C; border-radius: 12px; padding: 10px 18px; white-space: pre-line; opacity: 0; transition: opacity .2s; pointer-events: none; }
@@ -136,11 +143,13 @@ dialog .songs { overflow-y: auto; max-height: 60vh; }
   .moving #art { display: none; } }
 @media (max-width: 920px) { main { grid-template-columns: 230px minmax(0, 1fr); } #now { display: none; } #channels2 { display: inline-grid; } }
 @media (max-width: 860px) { main { grid-template-columns: minmax(0, 1fr); } #library { display: none; } #tabs { flex-wrap: nowrap; overflow-x: auto; flex: none; padding-bottom: 6px; scrollbar-width: thin; } #tabs button { flex: none; } }
-@media (max-width: 680px) {
-  #top { grid-template-columns: auto minmax(0, 1fr) auto; }
+@media (max-width: 860px) {
   #player { grid-template-columns: minmax(0, 1fr) auto; row-gap: 6px; }
   #titles { grid-column: 1 / -1; }
   #titles > .words { flex: 1; }
+}
+@media (max-width: 680px) {
+  #top { grid-template-columns: auto minmax(0, 1fr) auto; }
   #list.cards { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); }
-  #loud { width: 180px; }
+  #loud { width: 222px; }
 }

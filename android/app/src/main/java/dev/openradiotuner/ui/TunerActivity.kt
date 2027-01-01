@@ -36,6 +36,7 @@ import dev.openradiotuner.radio.AddRules
 import dev.openradiotuner.radio.Genre
 import dev.openradiotuner.radio.Radio
 import dev.openradiotuner.radio.RadioAdd
+import dev.openradiotuner.radio.RadioCast
 import dev.openradiotuner.radio.RadioCheck
 import dev.openradiotuner.radio.RadioDirectory
 import dev.openradiotuner.radio.RadioEq
@@ -154,6 +155,11 @@ class TunerActivity : Activity() {
         if (result == RESULT_OK) data?.data?.let { ExtrasUi.result(this, code, it) }
     }
 
+    override fun onRequestPermissionsResult(code: Int, asked: Array<out String>, given: IntArray) {
+        super.onRequestPermissionsResult(code, asked, given)
+        SettingsUi.allowed(this, code, given.firstOrNull() == android.content.pm.PackageManager.PERMISSION_GRANTED)
+    }
+
     override fun onStart() {
         super.onStart()
         Radio.addListener(changed)
@@ -163,7 +169,17 @@ class TunerActivity : Activity() {
 
     override fun onStop() {
         Radio.removeListener(changed)
+        waking?.dismiss()
         super.onStop()
+    }
+
+    /** La sveglia suona e l'app e' aperta: ancora dieci minuti, basta, o si continua ad ascoltare. */
+    private var waking: android.app.AlertDialog? = null
+    private fun wake() {
+        val on = Radio.alarming
+        if (!on) { waking?.dismiss(); return }
+        if (waking != null) return
+        waking = ExtrasUi.wake(this).apply { setOnDismissListener { waking = null } }
     }
 
     // ---- costruzione ----
@@ -248,6 +264,7 @@ class TunerActivity : Activity() {
         /** Sotto il disegno grande, solo se l'emittente ha altri canali. */
         /** Il timer, e il resto che si puo' fare con la stazione. */
         val sleep = soft("") { ExtrasUi.sleep(this@TunerActivity) }
+        val cast = plain(R.drawable.ic_cast, R.string.radio_cast) { CastUi.choose(this@TunerActivity) }
         val channels = soft("") { SettingsUi.channels(this@TunerActivity, family) }.apply { visibility = View.GONE }
 
         fun paint() {
@@ -266,6 +283,7 @@ class TunerActivity : Activity() {
             rewind.alpha = if (Radio.canRewind) 1f else 0.4f
             RadioUi.live(live, Radio.lag() > 0, style.accent)
             sleep.text = ExtrasUi.sleepLabel(this@TunerActivity, R.string.radio_sleep_short)
+            cast.setColorFilter(if (RadioCast.on) style.accent else Color.WHITE)
             channels.visibility = if (family.isEmpty()) View.GONE else View.VISIBLE
             channels.text = getString(R.string.radio_channels, family.size)
         }
@@ -381,7 +399,11 @@ class TunerActivity : Activity() {
             val close = plain(R.drawable.ic_down, R.string.radio_close) { closePlayer() }
             if (side) {
                 gravity = Gravity.CENTER_VERTICAL
-                addView(close, LinearLayout.LayoutParams(dp(48), dp(48)).apply { gravity = Gravity.TOP; marginEnd = dp(6) })
+                addView(LinearLayout(context).apply {
+                    orientation = LinearLayout.VERTICAL
+                    addView(close, LinearLayout.LayoutParams(dp(48), dp(48)))
+                    addView(p.cast, LinearLayout.LayoutParams(dp(48), dp(48)).apply { topMargin = dp(4) })
+                }, LinearLayout.LayoutParams(dp(48), WRAP).apply { gravity = Gravity.TOP; marginEnd = dp(6) })
                 addView(LinearLayout(context).apply {
                     orientation = LinearLayout.VERTICAL
                     addView(drawing, LinearLayout.LayoutParams(MATCH, 0, 1f))
@@ -390,7 +412,12 @@ class TunerActivity : Activity() {
                 addView(part, LinearLayout.LayoutParams(0, MATCH, 1.1f))
             } else {
                 orientation = LinearLayout.VERTICAL
-                addView(close, LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginStart = -dp(10) })
+                addView(LinearLayout(context).apply {
+                    clipChildren = false
+                    addView(close, LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginStart = -dp(10) })
+                    addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
+                    addView(p.cast, LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginEnd = -dp(10) })
+                }, LinearLayout.LayoutParams(MATCH, WRAP))
                 addView(drawing, LinearLayout.LayoutParams(MATCH, 0, 1f).apply { topMargin = dp(8); bottomMargin = dp(20) })
                 addView(p.channels, LinearLayout.LayoutParams(MATCH, dp(44)).apply { bottomMargin = dp(16) })
                 addView(part, LinearLayout.LayoutParams(MATCH, WRAP))
@@ -700,6 +727,7 @@ class TunerActivity : Activity() {
         bar.paint()
         hero?.paint()
         full?.paint()
+        wake()
         val s = Radio.station ?: RadioPrefs.last(this)
         val text = if (s == null) "" else RadioUi.status(this)
         fx?.set(s, Radio.state == Radio.State.PLAYING, text)

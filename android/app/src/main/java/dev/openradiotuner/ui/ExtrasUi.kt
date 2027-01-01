@@ -57,12 +57,19 @@ internal object ExtrasUi {
 
     fun alarms(a: Activity) {
         val all = RadioAlarm.all(a)
-        if (all.isEmpty()) return edit(a, null)
-        menu(a, a.getString(R.string.radio_alarm), all.map { x ->
+        val late = RadioAlarm.snoozed(a)
+        if (all.isEmpty() && late == null) return edit(a, null)
+        menu(a, a.getString(R.string.radio_alarm), listOfNotNull(late?.let { a.getString(R.string.radio_snoozed, time(a, it.hour, it.minute)) to { RadioAlarm.setSnooze(a, null) } }) + all.map { x ->
             val text = listOfNotNull(a.getString(R.string.radio_alarm_off).takeIf { AlarmRules.next(x, ZonedDateTime.now()) == null }, days(a, x.days), x.station.name)
             "${time(a, x.hour, x.minute)}\n${text.joinToString(" · ")}" to { edit(a, x) }
         } + (a.getString(R.string.radio_alarm_new) to { edit(a, null) }))
     }
+
+    /** La sveglia sta suonando. Chiudendo senza scegliere si continua ad ascoltare. */
+    fun wake(a: Activity): AlertDialog = AlertDialog.Builder(a).setTitle("${a.getString(R.string.radio_alarm)} · ${Radio.station?.name.orEmpty()}")
+        .setItems(arrayOf(a.getString(R.string.radio_snooze, AlarmRules.SNOOZE_MIN), a.getString(R.string.radio_alarm_turn_off), a.getString(R.string.radio_alarm_keep))) { _, i ->
+            when (i) { 0 -> RadioAlarm.snooze(a); 1 -> Radio.stop("sveglia spenta"); else -> Radio.keep() }
+        }.setOnCancelListener { Radio.keep() }.show()
 
     private fun time(a: Activity, h: Int, m: Int): String = DateFormat.getTimeFormat(a).format(Calendar.getInstance().apply { set(Calendar.HOUR_OF_DAY, h); set(Calendar.MINUTE, m) }.time)
     private fun day(i: Int, style: TextStyle) = DayOfWeek.of(i + 1).getDisplayName(style, Locale.getDefault())

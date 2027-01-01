@@ -29,9 +29,9 @@ object RadioSleep {
     val minutes: Int get() = SleepRules.minutes(left)
 
     fun start(minutes: Int) {
+        if (until != 0L) Radio.fade(1f) // forse stava gia' sfumando
         until = SystemClock.elapsedRealtime() + minutes * 60_000L
         Diag.log("Radio: si spegne fra $minutes minuti")
-        Radio.fade(1f)
         look()
     }
 

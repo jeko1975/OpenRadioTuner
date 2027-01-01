@@ -130,7 +130,7 @@ Son los bytes recibidos de verdad: escucha, prueba de emisoras, listas y logos.<
     <string name="radio_add">Añadir una emisora</string>
     <string name="radio_add_url">Dirección del flujo o de la web</string>
     <string name="radio_add_name">Nombre</string>
-    <string name="radio_add_hint">Para las emisoras que faltan en la lista: la dirección de su flujo. A veces basta la página de su web. Si el nombre empieza como el de una emisora, aparece también entre sus canales temáticos.</string>
+    <string name="radio_add_hint">Para las emisoras que faltan en la lista: la dirección de su flujo. Normalmente basta su web. Si el nombre empieza como el de una emisora, aparece también entre sus canales temáticos.</string>
     <string name="radio_add_none">Ninguna emisora responde en esta dirección</string>
     <string name="radio_add_ok">Añadir</string>
     <string name="radio_remove">Quitar</string>
@@ -153,7 +153,7 @@ Son los bytes recibidos de verdad: escucha, prueba de emisoras, listas y logos.<
     <string name="radio_alarm_turn_on">Activar</string>
     <string name="radio_alarm_turn_off">Desactivar</string>
     <string name="radio_alarm_tone">La emisora no responde: suena el tono de reserva</string>
-    <string name="radio_alarm_note">Suena con el volumen de las alarmas y se apaga sola tras una hora. Si la emisora no responde, suena un tono.</string>
+    <string name="radio_alarm_note">Suena con el volumen de las alarmas, que sube poco a poco, y se apaga sola tras una hora. Si la emisora no responde, suena un tono.</string>
     <string name="radio_alarm_allow">Para despertarte a la hora exacta, Android necesita tu permiso: activa «Alarmas y recordatorios» para OpenRadioTuner.</string>
     <string name="radio_alarm_open">Abrir los ajustes</string>
     <string name="radio_alarm_no_station">Primero hace falta una emisora: escucha una o añádela a las favoritas</string>
@@ -186,4 +186,17 @@ Son los bytes recibidos de verdad: escucha, prueba de emisoras, listas y logos.<
     <string name="radio_backup_got">Favoritas añadidas: %1$d. Ya estaban: %2$d</string>
     <string name="radio_backup_bad">No hay emisoras en este archivo</string>
     <string name="radio_backup_fail">No se ha podido escribir el archivo</string>
+    <string name="radio_snooze">%1$d minutos más</string>
+    <string name="radio_snoozed">Aplazada a las %1$s: toca para cancelar</string>
+    <string name="radio_alarm_keep">Seguir escuchando</string>
+    <string name="radio_bluetooth">Seguir con el Bluetooth del coche, si sonaba al desconectarse</string>
+    <string name="radio_bluetooth_which">El Bluetooth de tu coche</string>
+    <string name="radio_bluetooth_none">Ningún dispositivo de audio: activa el Bluetooth y vincula antes el coche</string>
+    <string name="radio_bluetooth_allow">Sin este permiso la app no puede saber cuándo se conecta el Bluetooth del coche</string>
+    <string name="radio_cast">Enviar a…</string>
+    <string name="radio_cast_on">Sonando en %1$s</string>
+    <string name="radio_cast_here">Este teléfono</string>
+    <string name="radio_cast_looking">Buscando Chromecast en tu red…</string>
+    <string name="radio_cast_none">Ningún Chromecast encontrado: debe estar en la misma wifi que el teléfono</string>
+    <string name="radio_cast_refused">El Chromecast no puede reproducir esta emisora</string>
 </resources>
