@@ -22,6 +22,24 @@ internal object AddRules {
     data class Moved(val url: String) : Found
 
     private val LINK = Regex("""https?://[^\s"'<>]+""")
+    const val PAGE_BYTES = 600_000
+    private const val TRIES = 8
+    private val QUOTED = Regex("""["'](https?://[^"'\s<>]+|//[^"'\s<>]+|/[^"'\s<>]+)["']""")
+    private val SOUND_TAG = Regex("""<(?:audio|source)\b[^>]*?\bsrc\s*=\s*["']([^"']+)["']""", RegexOption.IGNORE_CASE)
+    private val FILE = Regex("""\.(?:mp3|aac|m3u8?|pls|ogg|opus|flac)(?:[?;#]|$)""", RegexOption.IGNORE_CASE)
+    private val PLACE = Regex("""(?:stream|/live|/listen|icecast|shoutcast|/;|:\d{4,5}/)""", RegexOption.IGNORE_CASE)
+    private val NO = Regex("""\.(?:js|css|png|jpe?g|gif|svg|webp|ico|woff2?|html?|php|json|xml|mp4)(?:[?#]|$)""", RegexOption.IGNORE_CASE)
+
+    /** Gli indirizzi scritti nella pagina [page] di una radio che possono essere il suo flusso, i piu' probabili prima. */
+    fun streams(html: String, page: String): List<String> {
+        val t = html.replace("\\/", "/").replace("&amp;", "&").replace("\\u0026", "&")
+        val all = QUOTED.findAll(t).map { it.groupValues[1] }.filter { !NO.containsMatchIn(it) }.toList()
+        return (SOUND_TAG.findAll(t).map { it.groupValues[1] } + all.filter(FILE::containsMatchIn) + all.filter { it.startsWith("http") && PLACE.containsMatchIn(it) })
+            .mapNotNull { h -> runCatching { URL(URL(page), h).toString() }.getOrNull() }.filter(RadioRules::playable).distinct().take(TRIES).toList()
+    }
+
+    /** L'indirizzo dentro un testo condiviso ("Radio X https://…"), e il resto come nome. */
+    fun shared(text: String): Pair<String, String>? = LINK.find(text)?.value?.let { u -> u to text.replace(u, "").trim().trim('-', '\u2013', ':').trim().lines().first().take(100) }
 
     /** Gli indirizzi da provare: senza http davanti, prima quello sicuro. */
     fun addresses(text: String): List<String> = text.trim().let { t -> if ("://" in t) listOf(t) else listOf("https://$t", "http://$t") }
@@ -64,7 +82,19 @@ object RadioAdd {
         }
     }
 
-    private fun open(url: String, hops: Int): Station? {
+    /** Il sito di una radio: si provano i flussi che nomina. */
+    private fun page(c: HttpURLConnection, begin: ByteArray, url: String): Station? {
+        val out = java.io.ByteArrayOutputStream().apply { write(begin) }
+        val b = ByteArray(8192)
+        while (out.size() < AddRules.PAGE_BYTES) { val r = c.inputStream.read(b); if (r < 0) break; out.write(b, 0, r) }
+        RadioData.add((out.size() - begin.size).toLong())
+        val html = out.toString("UTF-8")
+        val title = Regex("<title[^>]*>([^<]*)", RegexOption.IGNORE_CASE).find(html)?.groupValues?.get(1)?.trim().orEmpty().replace("&amp;", "&")
+        return AddRules.streams(html, url).firstNotNullOfOrNull { u -> runCatching { open(u, 1, true) }.getOrNull() }
+            ?.let { it.copy(name = it.name.ifBlank { title }, site = RadioRules.site(url)) }
+    }
+
+    private fun open(url: String, hops: Int, inPage: Boolean = false): Station? {
         if (hops > 5 || !RadioRules.playable(url)) return null
         val c = URL(url).openConnection() as HttpURLConnection
         try {
@@ -72,12 +102,14 @@ object RadioAdd {
             c.readTimeout = 8_000
             c.instanceFollowRedirects = false // da http a https da solo non ci va
             c.setRequestProperty("User-Agent", RadioDirectory.agent)
-            if (c.responseCode in 300..399) return c.getHeaderField("Location")?.let { open(URL(URL(url), it).toString(), hops + 1) }?.let { if (it.hls) it else it.copy(url = url) }
+            if (c.responseCode in 300..399) return c.getHeaderField("Location")?.let { open(URL(URL(url), it).toString(), hops + 1, inPage) }?.let { if (it.hls || it.site.isNotEmpty()) it else it.copy(url = url) }
             if (c.responseCode != 200) throw IOException("HTTP ${c.responseCode}")
             val begin = ByteArray(2048)
             var n = 0
             while (n < begin.size) { val r = c.inputStream.read(begin, n, begin.size - n); if (r < 0) break; n += r }
             RadioData.add(n.toLong())
+            val head = String(begin, 0, n, Charsets.ISO_8859_1).trimStart('\uFEFF', '\u00EF', '\u00BB', '\u00BF', ' ', '\r', '\n', '\t')
+            if (!inPage && ("html" in c.contentType.orEmpty().lowercase() || head.startsWith("<!doctype", true) || head.startsWith("<html", true))) return page(c, begin.copyOf(n), url)
             val type = c.contentType.orEmpty()
             val s = Station("", c.getHeaderField("icy-name").orEmpty(), url, codec = AddRules.codec(type),
                 bitrate = c.getHeaderField("icy-br")?.takeWhile { it.isDigit() }?.toIntOrNull() ?: 0)
@@ -85,7 +117,7 @@ object RadioAdd {
                 null -> null
                 AddRules.Sound -> s
                 AddRules.Hls -> s.copy(hls = true)
-                is AddRules.Moved -> open(f.url, hops + 1)
+                is AddRules.Moved -> open(f.url, hops + 1, true)
             }
         } finally { c.disconnect() }
     }

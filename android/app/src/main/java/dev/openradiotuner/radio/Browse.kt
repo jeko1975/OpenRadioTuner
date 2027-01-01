@@ -11,6 +11,8 @@ import dev.openradiotuner.R
 internal object BrowseRules {
     const val ROOT = "radio"
     const val FAVORITES = "fav"
+    /** Un gruppo di preferite: "fav/Viaggio". */
+    const val GROUP = "$FAVORITES/"
     const val COUNTRIES = "nazioni"
     const val SEARCH = "cerca"
     /** Un ramo passa intero da un'app all'altra, che ha un limite: oltre, in auto non si scorre comunque. */
@@ -71,6 +73,7 @@ internal object Browse {
     fun children(c: Context, id: String, done: (List<MediaItem>) -> Unit) {
         when (id) {
             BrowseRules.ROOT -> done(root(c))
+            BrowseRules.FAVORITES -> done(RadioGroups.all(c).map { folder(BrowseRules.GROUP + it.name, it.name) } + RadioPrefs.favorites(c).take(BrowseRules.MOST).map { station(c, id, it) })
             BrowseRules.COUNTRIES -> done(RadioPrefs.countries(c).map { folder(BrowseRules.Node(it).toString(), RadioPrefs.countryName(it)) })
             else -> {
                 val n = BrowseRules.Node.of(id)
@@ -102,6 +105,7 @@ internal object Browse {
     /** Le stazioni di un ramo, vuoto se non si riesce. */
     private fun stations(c: Context, id: String, done: (List<Station>) -> Unit) {
         if (id == BrowseRules.FAVORITES) return done(RadioPrefs.favorites(c))
+        if (id.startsWith(BrowseRules.GROUP)) return done(RadioGroups.stations(c, id.removePrefix(BrowseRules.GROUP)))
         if (id == BrowseRules.SEARCH) return done(found)
         val n = BrowseRules.Node.of(id) ?: return done(emptyList())
         RadioDirectory.lists(c, n.code) { l ->
@@ -114,13 +118,13 @@ internal object Browse {
         }
     }
 
-    /** Toccata una stazione: lei e l'elenco in cui sta. */
-    fun find(c: Context, mediaId: String, done: (Station, List<Station>) -> Unit) {
+    /** Toccata una stazione: lei, l'elenco in cui sta e, se e' un gruppo di preferite, quale. */
+    fun find(c: Context, mediaId: String, done: (Station, List<Station>, String?) -> Unit) {
         val (node, id) = BrowseRules.split(mediaId)
         stations(c, node) { l ->
             val list = l.take(BrowseRules.MOST)
             val s = list.firstOrNull { it.id == id } ?: known(id)
-            if (s != null) done(s, list) else dev.openradiotuner.Diag.log("Radio: $mediaId non c'e' piu'")
+            if (s != null) done(s, list, node.takeIf { it.startsWith(BrowseRules.GROUP) }?.removePrefix(BrowseRules.GROUP)) else dev.openradiotuner.Diag.log("Radio: $mediaId non c'e' piu'")
         }
     }
 

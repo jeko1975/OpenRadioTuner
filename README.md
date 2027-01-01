@@ -12,8 +12,13 @@
 - **Every station of your country**, or of several, from the public [Radio Browser](https://www.radio-browser.info) directory: popular, by genre, A–Z, search.
 - **Themed channels**: when a broadcaster has more channels in the directory, a button under the large animation lists them all.
 - A few themed channels Radio Browser lacks (RTL 102.5 Caliente, Napulè…) come with the app.
-- **Add a station**: those missing from the directory, by their stream address (in the settings).
-- **Favourites** in the order you like (drag them), station logos and the title of the song when the station sends it.
+- **Add a station**: those missing from the directory, by their stream address or, when that is enough, the address of their website (in the settings). On Android you can also share the page from the browser.
+- **Favourites** in the order you like (drag them), also in groups, with station logos and the title of the song when the station sends it.
+- **Sleep timer**: the volume fades out and the radio stops.
+- **Alarm** with your own station (Android), once or on the days you choose. If the station does not answer, a tone plays.
+- **Home screen widget** (Android), and your stations as icons on the Home screen.
+- **Recent stations and songs heard**, to search on the web or copy; **Surprise me** when you cannot decide.
+- **Save your favourites** to a file that works on both Android and Windows. It also reads M3U, PLS and OPML lists from other players, and saves M3U.
 - **Pause and go back 30 seconds** on live radio, then return to live. On Android turn it on in *Settings → Listening*: it uses data while paused.
 - **Equalizer**: seven bands and ready-made settings, on Android (also while in the car) and Windows.
 - **Twenty-two animated styles**: sound bars, magic eye, VU meters, turntable, cassette, flames, city at night, piano, lava lamp… moving with the sound.

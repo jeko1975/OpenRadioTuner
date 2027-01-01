@@ -18,6 +18,7 @@ import dev.openradiotuner.radio.Station
  * `--es rotta http://…` prova un indirizzo qualunque, `--es fai pausa|play|avanti|indietro|indietro30|diretta|stato|auto_via|auto_torna|spegni` un comando.
  * `--es fai albero` sfoglia la radio come fa Android Auto (cartelle, loghi, ricerca) e scrive nel log che cosa riceve.
  * `--es stile vinyl` lo stile della pagina, `--ei tiene 40` la memoria in secondi (0 = quella vera),
+ * `--ei sveglia 1` la sveglia fra tanti minuti sull'ultima radio (o su `rotta`), `--ei dorme 1` il timer in minuti,
  * `--es altra http://…` fa suonare altro insieme ("" lo ferma).
  */
 class DebugRadioActivity : Activity() {
@@ -25,11 +26,18 @@ class DebugRadioActivity : Activity() {
         super.onCreate(savedInstanceState)
         intent.getStringExtra("nome")?.let { Radio.playNamed(it) }
         intent.getIntExtra("tiene", -1).let { if (it >= 0) Radio.testSpan = it * 1000L }
-        intent.getStringExtra("rotta")?.let { Radio.play(Station("prova", "Radio di prova", it, hls = it.endsWith(".m3u8"),
+        if (!intent.hasExtra("sveglia")) intent.getStringExtra("rotta")?.let { Radio.play(Station("prova", "Radio di prova", it, hls = it.endsWith(".m3u8"),
             country = "ZZ", codec = "MP3", bitrate = 128, site = "prova.it")) }
         // Una versione leggera finta della radio di prova.
         intent.getStringExtra("leggera")?.let { u -> dev.openradiotuner.radio.RadioLight.fake(this, u) }
         intent.getStringExtra("altra")?.let { other(it) }
+        intent.getIntExtra("dorme", 0).let { if (it > 0) dev.openradiotuner.radio.RadioSleep.start(it) }
+        // La sveglia vera, ma col minuto pieno che viene: l'ora si sceglie al minuto.
+        if (intent.hasExtra("sveglia")) {
+            val t = java.time.ZonedDateTime.now().plusMinutes(intent.getIntExtra("sveglia", 1).toLong())
+            val s = intent.getStringExtra("rotta")?.let { Station("prova", "Radio di prova", it) } ?: RadioPrefs.last(this)
+            if (s != null) dev.openradiotuner.radio.RadioAlarm.save(this, dev.openradiotuner.radio.AlarmRules.armed(dev.openradiotuner.radio.Alarm(999, t.hour, t.minute, 0, s), java.time.ZonedDateTime.now()))
+        }
         when (intent.getStringExtra("fai")) {
             "pausa" -> Radio.pause()
             "play" -> Radio.resume()
@@ -48,6 +56,9 @@ class DebugRadioActivity : Activity() {
             }
             "pagina" -> startActivity(Radio.openPage(this))
             "albero" -> tree(applicationContext)
+            // La finestra di Android per mettere il riquadro nella Home.
+            "riquadro" -> android.appwidget.AppWidgetManager.getInstance(this).requestPinAppWidget(android.content.ComponentName(this, dev.openradiotuner.radio.RadioWidget::class.java), null, null)
+            "sveglie" -> Diag.log("Sveglie: ${dev.openradiotuner.radio.RadioAlarm.all(this)}")
             "ferma" -> dev.openradiotuner.radio.RadioCheck.stop()
             "spegni" -> Radio.stop("prova")
         }

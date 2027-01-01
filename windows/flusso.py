@@ -4,6 +4,7 @@ Un filo scarica (MP3, AAC, Ogg, FLAC o HLS), toglie i titoli dei brani e tiene i
 un indirizzo locale. Cosi' se la connessione cade si riattacca sotto senza fermare niente, si torna indietro, e gli effetti possono
 leggere il suono (da un altro sito il browser non lo permetterebbe). Niente file, niente registrazioni.
 """
+import html
 import itertools
 import re
 import threading
@@ -487,9 +488,57 @@ def plays(station, seconds):
     return ok
 
 
+PAGE_BYTES = 600_000
+_QUOTED = re.compile(r"""["'](https?://[^"'\s<>]+|//[^"'\s<>]+|/[^"'\s<>]+)["']""")
+_SOUND = re.compile(r"""<(?:audio|source)\b[^>]*?\bsrc\s*=\s*["']([^"']+)["']""", re.I)
+_FILE = re.compile(r"\.(?:mp3|aac|m3u8?|pls|ogg|opus|flac)(?:[?;#]|$)", re.I)
+_PLACE = re.compile(r"(?:stream|/live|/listen|icecast|shoutcast|/;|:\d{4,5}/)", re.I)
+_NO = re.compile(r"\.(?:js|css|png|jpe?g|gif|svg|webp|ico|woff2?|html?|php|json|xml|mp4)(?:[?#]|$)", re.I)
+
+
+def streams(page, url):
+    """Gli indirizzi scritti nella pagina di una radio che possono essere il suo flusso, i piu' probabili prima (AddRules.streams)."""
+    t = page.replace("\\/", "/").replace("&amp;", "&").replace("\\u0026", "&")
+    every = [u for u in _QUOTED.findall(t) if not _NO.search(u)]
+    some = _SOUND.findall(t) + [u for u in every if _FILE.search(u)] + [u for u in every if u.startswith("http") and _PLACE.search(u)]
+    out = []
+    for u in some:
+        try:
+            out.append(urllib.parse.urljoin(url, u))
+        except ValueError:
+            pass
+    return list(dict.fromkeys(u for u in out if rete.playable(u)))[:8]
+
+
+def in_page(address):
+    """(flussi da provare, titolo, sito) se a quell'indirizzo c'e' una pagina web; se no nessuno."""
+    try:
+        with rete.get(address, 8) as r:
+            if "html" not in (r.headers.get("Content-Type") or "").lower():
+                return [], "", ""
+            page, url = r.read(PAGE_BYTES).decode("utf-8", "replace"), r.url
+    except (OSError, ValueError):
+        return [], "", ""
+    title = re.search(r"<title[^>]*>([^<]*)", page, re.I)
+    return streams(page, url), html.unescape(title[1]).strip() if title else "", (urllib.parse.urlsplit(url).hostname or "").removeprefix("www.")
+
+
 def discover(address, seconds=12):
-    """La stazione che risponde a un indirizzo scritto a mano: {url, hls, name, codec, bitrate}; None se non da' suono."""
+    """La stazione che risponde a un indirizzo scritto a mano, o nella pagina che c'e' li': {url, hls, name, codec, bitrate}; None se non da' suono."""
     address = address.strip()
+    found = answers(address, seconds)
+    if found:
+        return found
+    for page in [address] if "://" in address else ["https://" + address, "http://" + address]:
+        some, title, site = in_page(page)
+        for u in some:
+            found = answers(u, seconds / 2)
+            if found:
+                return found | {"name": found["name"] or title, "site": site}
+    return None
+
+
+def answers(address, seconds):
     for url in [address] if "://" in address else ["https://" + address, "http://" + address]:
         if not rete.playable(url) or not urllib.parse.urlsplit(url).hostname:
             continue

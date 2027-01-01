@@ -47,6 +47,11 @@ internal object SettingsUi {
             "${a.getString(R.string.radio_country)}: ${RadioPrefs.countries(a).joinToString { RadioPrefs.countryName(it) }}" to { chooseCountries(a, onChanged) },
             (a.getString(R.string.radio_update) + (RadioPrefs.listDate(a)?.let { " ($it)" } ?: "")) to { toast(a.getString(R.string.radio_loading)); fetch(a, true, onChanged) },
             a.getString(R.string.radio_add) to { add(a) },
+            ExtrasUi.sleepLabel(a) to { ExtrasUi.sleep(a) },
+            a.getString(R.string.radio_alarm) to { ExtrasUi.alarms(a) },
+            a.getString(R.string.radio_songs) to { ExtrasUi.songs(a) },
+            a.getString(R.string.radio_backup_save) to { ExtrasUi.save(a) },
+            a.getString(R.string.radio_backup_read) to { ExtrasUi.read(a) },
             // Avvia o ferma: quello che dice la riga, anche se intanto la prova e' finita.
             a.getString(if (testing) R.string.radio_check_stop else R.string.radio_check) to { if (testing) RadioCheck.stop() else check(a) },
             RadioData.label(a) to { AlertDialog.Builder(a).setTitle(R.string.radio_data_title).setMessage(RadioData.detail(a)).setPositiveButton(android.R.string.ok, null).show() },
@@ -208,12 +213,14 @@ internal object SettingsUi {
     }
 
     /** Una radio che manca dall'elenco, col suo indirizzo: se risponde va fra le preferite e suona. */
-    private fun add(a: Activity) {
+    fun add(a: Activity, address: String = "", called: String = "") {
         val d = a.resources.displayMetrics.density
         fun dp(v: Int) = (v * d).toInt()
         fun field(hint: Int, type: Int) = EditText(a).apply { setHint(hint); inputType = type; setSingleLine(); imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI }
         val url = field(R.string.radio_add_url, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)
         val name = field(R.string.radio_add_name, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS)
+        url.setText(address)
+        name.setText(called)
         val note = TextView(a).apply { textSize = 14f; setTextColor(RadioUi.MUTED); setText(R.string.radio_add_hint); setPadding(dp(4), dp(8), dp(4), 0) }
         val dialog = AlertDialog.Builder(a).setTitle(R.string.radio_add).setView(ScrollView(a).apply {
             addView(LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), 0); addView(url); addView(name); addView(note) })

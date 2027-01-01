@@ -1,6 +1,6 @@
 # OpenRadioTuner – Privacy policy
 
-*In italiano più sotto. Last updated: 30 December 2026.*
+*In italiano più sotto. Last updated: 1 January 2027.*
 
 This policy covers the **OpenRadioTuner** app for Android (`dev.openradiotuner`), Android Auto and Windows, published by the OpenRadioTuner project, <https://github.com/jeko1975/OpenRadioTuner>.
 
@@ -8,7 +8,7 @@ This policy covers the **OpenRadioTuner** app for Android (`dev.openradiotuner`)
 
 ## What stays on your device
 
-Favourites, stations you add yourself with their address, last station, chosen countries, style, equalizer, other settings, station lists, logos and the count of data used. The app does not ask for your location, contacts, microphone or files. The starting country comes from the region set in Android or Windows.
+Favourites and their groups, stations you add yourself with their address, alarms, the last stations you played and the last songs they announced (you can clear them in *Songs heard*), chosen countries, style, equalizer, other settings, station lists, logos and the count of data used. The app does not ask for your location, contacts, microphone or files. Your favourites are saved to a file, or loaded from one, only when you ask and only in the file you choose. The starting country comes from the region set in Android or Windows.
 
 If Android's backup is on, Google may copy the app's settings to your Google account, under [Google's privacy policy](https://policies.google.com/privacy).
 
@@ -20,6 +20,8 @@ To work, the app connects directly to other people's servers. As with any connec
 |---|---|---|
 | [Radio Browser](https://www.radio-browser.info), the public station directory | Downloading the lists; searching; a favourite that stops answering | The country code; the searched text, **only if nothing is found in the lists already on the device**; the identifier of that favourite. Always over HTTPS |
 | The station you listen to, or test | Playing, or testing stations when you ask | The request for the audio stream. Some stations only use HTTP, which is not encrypted |
+| The website you enter, and the addresses it names | Adding a station from its website | The request for the page and for the audio streams written in it |
+| Your search engine, in your browser (DuckDuckGo on Windows) | Only when you choose *Search the song on the web* | The title of the song |
 | Station websites and the servers of their logos | Showing the logos | The request for the page or picture |
 
 What you listen to is not reported to us or to Radio Browser, except for the identifier of a favourite whose new address is being looked up.
@@ -40,7 +42,7 @@ Changes are published on this page, with their date and history. For questions, 
 
 # OpenRadioTuner – Informativa sulla privacy
 
-*Ultimo aggiornamento: 30 dicembre 2026.*
+*Ultimo aggiornamento: 1 gennaio 2027.*
 
 Questa informativa riguarda l'app **OpenRadioTuner** per Android (`dev.openradiotuner`), Android Auto e Windows, pubblicata dal progetto OpenRadioTuner, <https://github.com/jeko1975/OpenRadioTuner>.
 
@@ -48,7 +50,7 @@ Questa informativa riguarda l'app **OpenRadioTuner** per Android (`dev.openradio
 
 ## Che cosa resta sul dispositivo
 
-Preferite, stazioni aggiunte da te con il loro indirizzo, ultima stazione, paesi scelti, stile, equalizzatore, altre impostazioni, elenchi delle stazioni, loghi e conteggio dei dati consumati. L'app non chiede posizione, contatti, microfono o file. Il paese iniziale è quello della regione impostata in Android o Windows.
+Preferite e loro gruppi, stazioni aggiunte da te con il loro indirizzo, sveglie, ultime stazioni ascoltate e ultimi brani che hanno annunciato (si cancellano in *Brani ascoltati*), paesi scelti, stile, equalizzatore, altre impostazioni, elenchi delle stazioni, loghi e conteggio dei dati consumati. L'app non chiede posizione, contatti, microfono o file. Le preferite si salvano in un file, o si riprendono da un file, solo quando lo chiedi e solo in quello che scegli. Il paese iniziale è quello della regione impostata in Android o Windows.
 
 Se il backup di Android è attivo, Google può copiare le impostazioni dell'app nel tuo account Google, secondo le [norme sulla privacy di Google](https://policies.google.com/privacy).
 
@@ -60,6 +62,8 @@ Per funzionare l'app si collega direttamente a server di altri. Come in ogni col
 |---|---|---|
 | [Radio Browser](https://www.radio-browser.info), l'elenco pubblico delle stazioni | Scaricando gli elenchi; cercando; per una preferita che non risponde più | La sigla del paese; il testo cercato, **solo se negli elenchi già sul dispositivo non c'è niente**; l'identificativo di quella preferita. Sempre in HTTPS |
 | La stazione che ascolti o provi | Durante l'ascolto, o quando chiedi di provare le stazioni | La richiesta del flusso audio. Alcune stazioni usano solo HTTP, che non è cifrato |
+| Il sito che scrivi tu, e gli indirizzi che nomina | Aggiungendo una radio dal suo sito | La richiesta della pagina e dei flussi audio scritti lì |
+| Il tuo motore di ricerca, nel tuo browser (DuckDuckGo su Windows) | Solo se scegli *Cerca il brano sul web* | Il titolo del brano |
 | I siti delle stazioni e i server dei loro loghi | Per mostrare i loghi | La richiesta della pagina o dell'immagine |
 
 Che cosa ascolti non viene comunicato né a noi né a Radio Browser, salvo l'identificativo di una preferita di cui si cerca il nuovo indirizzo.

@@ -22,7 +22,7 @@ const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(
 
 const audio = $('audio');
 /** state: off, connecting, playing, paused, failed. from: secondo del flusso da cui e' partito l'elemento audio. */
-const now = { state: 'off', station: null, song: '', stream: 0, from: 0, info: null, live: null, queue: [] };
+const now = { group: null, state: 'off', station: null, song: '', stream: 0, from: 0, info: null, live: null, queue: [] };
 const on = () => now.state === 'playing' || now.state === 'connecting';
 const position = () => now.from + (audio.currentTime || 0);
 /** Quanto si e' indietro: il tempo passato meno il suono sentito, da quando si era in diretta. */
@@ -34,12 +34,13 @@ function lag() {
 
 function sound() {
   // Il browser vuole un gesto prima di far suonare: qui si arriva sempre da un clic o da un tasto.
-  if (!beat) { try { beat = new RealBeat(audio); beat.gain.gain.value = loud; audio.volume = 1; fx.beat = small.beat = beat; beat.equalize(prefs.eq); } catch (e) { console.warn(e); } }
+  if (!beat) { try { beat = new RealBeat(audio); beat.gain.gain.value = loud * fade; audio.volume = 1; fx.beat = small.beat = beat; beat.equalize(prefs.eq); } catch (e) { console.warn(e); } }
   beat?.context.resume();
 }
 
 let turn = 0;
-async function play(station, queue) {
+async function play(station, queue, from = null) {
+  now.group = from;
   if (queue) now.queue = queue.slice(0, 5000);
   sound();
   const n = ++turn;
@@ -50,6 +51,10 @@ async function play(station, queue) {
     const { id } = await api('play', { id: station.id });
     if (n !== turn) return;
     now.stream = id;
+    // Come nel server: l'ultima in cima. La scheda aperta non si muove sotto il mouse.
+    const first = !prefs.recent.length;
+    prefs.recent = [station, ...prefs.recent.filter(r => r.id !== station.id)].slice(0, 30);
+    if (first) fillTabs();
     open(0);
     poll();
   } catch { if (n === turn) { now.state = 'failed'; paint(); } }
@@ -133,13 +138,13 @@ const toggle = () => on() ? pause() : resume();
 
 /** Avanti e indietro: fra le preferite se e' una preferita, se no nell'elenco da cui viene. Le mute si saltano. */
 function step(by) {
-  const s = now.station || prefs.last, fav = prefs.favorites;
+  const s = now.station || prefs.last, inside = now.group && grouped(now.group), from = inside?.some(f => f.id === s?.id) ? now.group : null, fav = from ? inside : prefs.favorites;
   let list = fav.length > 1 && (!now.queue.length || fav.some(f => f.id === s?.id)) ? fav : now.queue.length ? now.queue : fav;
   list = list.filter(x => x.id === s?.id || !mutes[x.id]);
   if (!list.length) return;
   const i = list.findIndex(x => x.id === s?.id);
   const to = i < 0 ? (by > 0 ? list[0] : list.at(-1)) : list[mod(i + by, list.length)];
-  if (to.id !== s?.id || !on()) play(to, list);
+  if (to.id !== s?.id || !on()) play(to, list, from);
 }
 
 async function rewind() {
@@ -259,7 +264,7 @@ function paint() {
   if (familyOf !== (s?.id ?? null)) { findFamily(s); paintFamily(); }
   for (const f of [fx, small]) f.set(s?.name ?? '', now.state === 'playing', text, logoOf(s));
   set($('play'), on() ? 'pause' : 'play', T(on() ? 'pause' : 'play'));
-  set($('star'), fav ? 'star' : 'empty', T('star')); $('star').classList.toggle('on', !!fav); $('star').hidden = !s;
+  set($('star'), fav ? 'star' : 'empty', T('star')); $('star').classList.toggle('on', !!fav); $('star').hidden = $('more').hidden = !s;
   $('back').disabled = !(now.stream && now.info?.shift && (now.state === 'playing' || now.state === 'paused'));
   $('live').disabled = !lag(); $('live').classList.toggle('on', !!lag());
   if (checkSeen) $('country').textContent = countryLabel();
@@ -277,7 +282,7 @@ function set(b, i, label) { if (b.dataset.shown !== i) { b.dataset.shown = i; b.
 // ---- elenco ----
 
 const style = () => common.styles.find(x => x.id === prefs.style) ?? common.styles[0];
-let lists = null, tab = 'popular', shown = [], asked = 0;
+let lists = null, group = null, tab = 'popular', shown = [], asked = 0;
 const plainKey = s => s.normalize('NFD').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
 
 async function load(update = false) {
@@ -303,10 +308,11 @@ async function load(update = false) {
 function pick() {
   const l = lists, text = $('search').value.trim();
   if (text) return search(text);
-  if (tab === 'favorites') return show(prefs.favorites, prefs.favorites.length ? null : T('no_favorites'));
+  if (tab === 'favorites') { const f = grouped(group); return show(f, f.length ? null : T(group ? 'group_empty' : 'no_favorites')); }
+  if (tab === 'recent' && prefs.recent.length) return show(prefs.recent);
   if (!l) return;
   const all = l.stations;
-  if (tab === 'mute' && !all.some(s => mutes[s.id]) || tab.startsWith('g_') && !l.genres[tab.slice(2)]) { tab = 'popular'; fillTabs(); }
+  if (tab === 'recent' || tab === 'mute' && !all.some(s => mutes[s.id]) || tab.startsWith('g_') && !l.genres[tab.slice(2)]) { tab = 'popular'; fillTabs(); }
   show(tab === 'popular' ? all.slice(0, 50) : tab === 'mute' ? all.filter(s => mutes[s.id])
     : tab === 'all' ? all.map(s => [plainKey(s.name), s]).sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0).map(x => x[1])
     : l.genres[tab.slice(2)].map(i => all[i]));
@@ -329,20 +335,21 @@ function show(list, message = null, click = null) {
   if (top) $('list').scrollTop = 0;
 }
 
-/** Una stazione: riga, o scheda se sta in «cards». [queue]: dove vanno avanti e indietro. */
-function item(s, queue) {
+/** Una stazione: riga, o scheda se sta in «cards». [queue]: dove vanno avanti e indietro; [from]: il gruppo di preferite. */
+function item(s, queue, from = null) {
   const muted = mutes[s.id], isFav = prefs.favorites.some(f => f.id === s.id), a = el('div', { className: 'art' });
   const star = el('button', { className: 'icon star' }), go = el('button', { className: 'go', tabIndex: -1 });
   art(a, s);
   set(star, isFav ? 'star' : 'empty', T('star')); star.classList.toggle('on', isFav);
   star.onclick = e => { e.stopPropagation(); favorite(s); };
-  go.onclick = e => { e.stopPropagation(); if (now.station?.id === s.id && now.state !== 'off') toggle(); else play(s, queue); };
-  const from = s.country && s.country !== country ? flagName(s.country) : '';
-  const sub = muted ? T('mute_since', day(muted)) : [from, s.place, [s.codec === 'UNKNOWN' ? '' : s.codec, s.bitrate ? s.bitrate + 'k' : ''].filter(Boolean).join(' ')].filter(Boolean).join(' · ');
+  go.onclick = e => { e.stopPropagation(); if (now.station?.id === s.id && now.state !== 'off') toggle(); else play(s, queue, from); };
+  const place = s.country && s.country !== country ? flagName(s.country) : '';
+  const sub = muted ? T('mute_since', day(muted)) : [place, s.place, [s.codec === 'UNKNOWN' ? '' : s.codec, s.bitrate ? s.bitrate + 'k' : ''].filter(Boolean).join(' ')].filter(Boolean).join(' · ');
   const li = el('li', { tabIndex: 0, className: muted ? 'mute' : '', title: s.name }, a, el('div', { className: 'words' }, el('b', { textContent: s.name }), el('small', { textContent: sub })), star, go);
   li.dataset.id = s.id; li.dataset.sub = sub;
-  li.onclick = () => play(s, queue);
-  li.onkeydown = e => { if (e.key === 'Enter' && e.target === li) play(s, queue); };
+  li.onclick = () => play(s, queue, from);
+  li.onkeydown = e => { if (e.key === 'Enter' && e.target === li) play(s, queue, from); };
+  li.oncontextmenu = () => more(s);
   return li;
 }
 
@@ -350,16 +357,18 @@ function drawList() {
   if (moving) return; // una preferita e' in mano: si ridisegna quando la si lascia
   const text = $('search').value.trim(), mine = tab === 'favorites' && !text;
   $('list').classList.toggle('cards', !text && (tab === 'popular' || tab.startsWith('g_')));
-  $('list').replaceChildren(...shown.map((s, i) => { const li = item(s, shown); if (mine) movable(li, i); return li; }));
+  $('list').replaceChildren(...shown.map((s, i) => { const li = item(s, shown, mine ? group : null); if (mine) movable(li, i); return li; }));
   markNow();
 }
 
 /** Le preferite, sempre a sinistra quando c'e' posto. */
 function drawLibrary() {
   if (moving) return;
-  const f = prefs.favorites;
-  $('empty').hidden = !!f.length;
-  $('favorites').replaceChildren(...f.map((s, i) => { const li = item(s, f); movable(li, i); return li; }));
+  if (!prefs.groups.some(g => g.name === group)) group = null;
+  const f = grouped(group);
+  fillGroups();
+  $('empty').hidden = !!f.length; $('empty').textContent = T(group ? 'group_empty' : 'no_favorites');
+  $('favorites').replaceChildren(...f.map((s, i) => { const li = item(s, f, group); movable(li, i); return li; }));
   markNow();
 }
 
@@ -383,9 +392,9 @@ function movable(li, i) {
   grip.onclick = e => e.stopPropagation();
   li.addEventListener('keydown', async e => {
     const to = i + (e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0), list = li.parentElement;
-    if (!e.altKey || to === i || to < 0 || to >= prefs.favorites.length) return;
+    if (!e.altKey || to === i || to < 0 || to >= list.children.length) return;
     e.preventDefault();
-    const ids = prefs.favorites.map(f => f.id);
+    const ids = [...list.children].map(x => x.dataset.id);
     ids.splice(to, 0, ...ids.splice(i, 1));
     await order(ids);
     list.children[to]?.focus();
@@ -455,14 +464,15 @@ roomy.onchange = () => { if (roomy.matches && tab === 'favorites') { tab = 'popu
 function chip(label, isOn, click) { const b = el('button', { textContent: label, onclick: click }); b.classList.toggle('on', isOn); return b; }
 function fillTabs() {
   const genres = lists ? common.genres.filter(g => lists.genres[g.id]).map(g => ['g_' + g.id, T(g.label)]) : [];
-  const all = [...(roomy.matches ? [] : [['favorites', T('favorites')]]), ['popular', T('popular')], ...genres, ['all', T('all')]];
+  const all = [...(roomy.matches ? [] : [['favorites', T('favorites')]]), ['popular', T('popular')], ...(prefs.recent.length ? [['recent', T('recent')]] : []), ...genres, ['all', T('all')]];
   if (lists?.stations.some(s => mutes[s.id])) all.push(['mute', T('mute')]);
   $('tabs').replaceChildren(...all.map(([id, label]) => chip(label, id === tab && !$('search').value.trim(), () => {
     tab = id; $('search').value = ''; asked++;
     api('save', { tab });
     fillTabs();
     if (lists) pick(); else load();
-  })));
+  })), chip(T('random'), false, () => random(shown)),
+    ...(!roomy.matches && tab === 'favorites' ? groupChips() : []));
 }
 function fillNations() {
   $('nations').replaceChildren(...(countries.length > 1 ? countries.map(c => chip(flagName(c), c === country, () => { country = c; lists = null; api('save', { country }); load(); })) : []));
@@ -487,6 +497,10 @@ function settings() {
     button(T('eq'), equalizer),
     button(`${T('country')}: ${countries.map(flagName).join(', ')}`, chooseCountries),
     button(T('add'), addStation),
+    button(sleepLabel(), chooseSleep),
+    button(T('songs'), songs),
+    button(T('backup_save'), saveCopy),
+    button(T('backup_read'), readCopy),
     button(T('update') + (lists ? ` (${T('list_of', day(lists.date))})` : ''), closing(updateLists)),
     checkSeen?.running ? button(`${T('check_stop')} · ${T('check_running', checkSeen.done, checkSeen.total, checkSeen.mute)}`, closing(() => api('check'))) : button(T('check'), chooseCheck)),
     end(button(T('close'), closing())));
@@ -578,6 +592,137 @@ async function chooseCheck() {
     end(...(n.mute ? [button(T('check_mute', n.mute), go('mute'))] : []), button(T('cancel'), closing()), button(T('check_start'), go('all'), 'strong')));
 }
 
+// ---- timer ----
+
+let sleepAt = 0, sleepTimer = 0;
+const SLEEP = [10, 15, 30, 45, 60, 90, 120], FADE = 15;
+const sleepLeft = () => sleepAt ? (sleepAt - Date.now()) / 1000 : 0;
+const sleepLabel = () => sleepAt ? T('sleep_left', Math.max(1, Math.ceil(sleepLeft() / 60))) : T('sleep');
+/** Fra [minutes] la radio sfuma e si ferma; 0 = togli. */
+function sleep(minutes) {
+  clearInterval(sleepTimer);
+  sleepAt = minutes ? Date.now() + minutes * 60_000 : 0;
+  if (sleepAt) sleepTimer = setInterval(sleepTick, 500);
+  sleepTick();
+}
+function sleepTick() {
+  const left = sleepLeft(), was = fade;
+  const over = sleepAt && left <= 0;
+  fade = sleepAt && !over ? Math.min(1, left / FADE) : 1;
+  if (over) {
+    clearInterval(sleepTimer); sleepAt = 0;
+    // Del tutto, non in pausa: in pausa si scaricherebbe ancora.
+    turn++; api('stop'); feeding?.abort(); audio.removeAttribute('src'); audio.load();
+    Object.assign(now, { state: 'off', stream: 0, song: '', info: null });
+    paint();
+  }
+  if (fade !== was) volume(Number($('volume').value), silent);
+  $('sleep').classList.toggle('on', !!sleepAt); $('sleep').title = sleepLabel(); $('sleep').setAttribute('aria-label', sleepLabel());
+}
+function chooseSleep() {
+  openDialog(sleepLabel(), el('div', { className: 'choices' }, ...(sleepAt ? [button(T('sleep_off'), closing(() => sleep(0)), 'strong')] : []),
+    ...SLEEP.map(m => button(T('minutes', m), closing(() => sleep(m))))), end(button(T('close'), closing())));
+}
+
+// ---- gruppi, cronologia, una stazione ----
+
+/** Le preferite di un gruppo, nel loro ordine; null = tutte. */
+function grouped(name) {
+  const g = name && prefs.groups.find(x => x.name === name);
+  return g ? prefs.favorites.filter(f => g.ids.includes(f.id)) : prefs.favorites;
+}
+function random(list, from = null) {
+  const l = list.filter(s => s.id !== now.station?.id && !mutes[s.id]);
+  if (l.length) play(l[Math.floor(Math.random() * l.length)], list, from);
+}
+function groupChips() {
+  if (!prefs.groups.length) return [];
+  return [null, ...prefs.groups.map(g => g.name)].map(name => {
+    const c = chip(name ?? T('all'), name === group, () => { group = name; redraw(); });
+    if (name) c.oncontextmenu = () => editGroup(name);
+    return c;
+  });
+}
+const fillGroups = () => $('groups').replaceChildren(...(prefs.favorites.length > 1 ? [chip(T('random'), false, () => random(grouped(group), group))] : []), ...groupChips());
+/** Le preferite o i gruppi sono cambiati. */
+function redraw() { drawLibrary(); fillTabs(); if (tab === 'favorites' && !$('search').value.trim()) pick(); else drawList(); paint(); }
+async function saveGroups(groups) { await save({ groups }); redraw(); }
+
+function askName(title, value, done) {
+  const field = el('input', { placeholder: T('group_name'), ariaLabel: T('group_name'), maxLength: 40, value, spellcheck: false });
+  const form = el('form', { className: 'add' }, field, end(el('button', { type: 'button', textContent: T('cancel'), onclick: closing() }), button(T('save'), null, 'strong')));
+  form.onsubmit = e => { e.preventDefault(); const n = field.value.trim().replace(/\s+/g, ' '); if (!n) return; dialog.close(); done(n); };
+  openDialog(title, form);
+  field.focus();
+}
+function editGroup(name) {
+  openDialog(name, el('div', { className: 'choices' },
+    button(T('group_rename'), () => askName(T('group_rename'), name, n => {
+      if (prefs.groups.some(g => g.name === n)) return;
+      if (group === name) group = n;
+      saveGroups(prefs.groups.map(g => g.name === name ? { ...g, name: n } : g));
+    })),
+    button(T('remove'), () => openDialog(T('remove'), el('p', { textContent: T('group_remove_text', name) }), end(button(T('cancel'), closing()), button(T('remove'), closing(() => saveGroups(prefs.groups.filter(g => g.name !== name))), 'strong')))),
+  ), end(button(T('close'), closing())));
+}
+/** In quali gruppi sta [s]; mettendola in un gruppo diventa preferita. */
+function groupsOf(s) {
+  const boxes = prefs.groups.map(g => { const i = el('input', { type: 'checkbox', checked: g.ids.includes(s.id) }); return [g, i, el('label', {}, i, g.name)]; });
+  const put = async extra => {
+    const groups = boxes.map(([g, i]) => ({ ...g, ids: [...g.ids.filter(x => x !== s.id), ...(i.checked ? [s.id] : [])] }));
+    if (extra) { const old = groups.find(g => g.name === extra); if (!old) groups.push({ name: extra, ids: [s.id] }); else if (!old.ids.includes(s.id)) old.ids.push(s.id); }
+    if (groups.some(g => g.ids.includes(s.id)) && !prefs.favorites.some(f => f.id === s.id)) prefs.favorites = await api('favorite', { id: s.id });
+    await saveGroups(groups);
+  };
+  const fresh = () => askName(T('group_new'), '', put);
+  if (!boxes.length) return fresh();
+  openDialog(s.name, el('div', { className: 'checks' }, ...boxes.map(b => b[2])), end(button(T('group_new'), fresh), button(T('cancel'), closing()), button(T('save'), closing(() => put()), 'strong')));
+}
+
+const copy = async text => { await navigator.clipboard.writeText(text); toast(T('copied')); };
+/** Tasto destro su una stazione, o i tre puntini nella barra. */
+function more(s) {
+  if (!s) return;
+  const song = now.station?.id === s.id && on() && now.song;
+  openDialog(s.name, el('div', { className: 'choices' },
+    ...(song ? [button(`${T('song_search')}: ${song}`, closing(() => api('look', { text: song }))), button(T('song_copy'), closing(() => copy(song)))] : []),
+    button(T('groups'), () => groupsOf(s)),
+    button(T('share'), closing(() => copy(`${s.name}\n${s.url}`))),
+    button(T('songs'), songs)), end(button(T('close'), closing())));
+}
+
+async function songs() {
+  const l = await api('songs'), here = document.documentElement.lang, today = new Date().toDateString();
+  const when = t => new Date(t).toLocaleString(here, new Date(t).toDateString() === today ? { timeStyle: 'short' } : { dateStyle: 'short', timeStyle: 'short' });
+  const clear = () => openDialog(T('history_clear'), el('p', { textContent: T('history_clear_text') }), end(button(T('cancel'), closing()), button(T('remove'), closing(async () => { ({ prefs } = await api('forget')); fillTabs(); if (tab === 'recent') pick(); }), 'strong')));
+  openDialog(T('songs'), l.length ? el('div', { className: 'choices songs' }, ...l.map(x => el('button', { onclick: () => openDialog(x.s, el('div', { className: 'choices' },
+    button(T('song_search'), closing(() => api('look', { text: x.s }))), button(T('song_copy'), closing(() => copy(x.s)))), end(button(T('close'), songs))) },
+    el('b', { textContent: x.s }), el('small', { textContent: `${when(x.t)} · ${x.r}` })))) : el('p', { textContent: T('songs_none') }),
+  end(...(l.length || prefs.recent.length ? [button(T('history_clear'), clear)] : []), button(T('close'), closing(), 'strong')));
+}
+
+// ---- copia delle preferite ----
+
+function saveCopy() {
+  const go = kind => closing(async () => {
+    try { const r = await api('export', { kind }); if (r.saved != null) toast(T('backup_saved', r.saved)); } catch { toast(T('backup_fail')); }
+  });
+  openDialog(T('backup_save'), el('div', { className: 'choices' }, button(T('backup_full'), go('json')), button(T('backup_m3u'), go('m3u'))), end(button(T('close'), closing())));
+}
+function readCopy() {
+  const f = el('input', { type: 'file', accept: '.json,.m3u,.m3u8,.pls,.opml,.xml' });
+  f.onchange = async () => {
+    dialog.close();
+    try {
+      if (f.files[0].size > 2_000_000) throw new Error('troppo grande');
+      const r = await api('import', { text: await f.files[0].text() });
+      if (!r.new && !r.old) throw new Error('vuoto');
+      prefs = r.prefs; redraw(); toast(T('backup_got', r.new, r.old));
+    } catch { toast(T('backup_bad')); }
+  };
+  f.click();
+}
+
 async function save(what) { const s = await api('save', what); prefs = s.prefs; countries = s.countries; }
 
 function dress() {
@@ -592,11 +737,11 @@ function dress() {
 
 // ---- comandi ----
 
-let loud = 1, silent = false;
+let loud = 1, fade = 1, silent = false;
 function volume(v, muted = false) {
   loud = muted ? 0 : v * v; // all'orecchio e' piu' graduale cosi'
   silent = muted;
-  if (beat) beat.gain.gain.value = loud; else audio.volume = loud;
+  if (beat) beat.gain.gain.value = loud * fade; else audio.volume = loud * fade;
   $('volume').value = v;
   set($('silence'), muted || !v ? 'silent' : 'volume', T('mute_audio'));
 }
@@ -605,6 +750,7 @@ $('silence').onclick = () => volume(Number($('volume').value), !silent);
 $('play').onclick = toggle; $('next').onclick = () => step(1); $('previous').onclick = () => step(-1);
 $('back').onclick = rewind; $('live').onclick = goLive;
 $('star').onclick = () => favorite(now.station || prefs.last);
+$('sleep').onclick = chooseSleep; $('more').onclick = () => more(now.station || prefs.last);
 $('settings').onclick = settings; $('styles').onclick = chooseStyle; $('equalizer').onclick = equalizer; $('country').onclick = chooseCountries;
 $('search').oninput = () => { clearTimeout(search.t); search.t = setTimeout(() => { fillTabs(); if (!lists && !$('search').value.trim()) load(); else pick(); }, 250); };
 addEventListener('keydown', e => {
@@ -632,7 +778,7 @@ if ('mediaSession' in navigator) for (const [k, f] of [['play', resume], ['pause
   country = countries.includes(prefs.country) ? prefs.country : countries[0];
   tab = prefs.tab ?? (prefs.favorites.length ? 'favorites' : 'popular');
   if (roomy.matches && tab === 'favorites') tab = 'popular';
-  $('mine').textContent = T('favorites'); $('empty').textContent = T('no_favorites');
+  $('mine').textContent = T('favorites');
   now.queue = prefs.favorites;
   fx = new Fx($('fx'), style(), fakeBeat); small = new Fx($('small'), style(), fakeBeat);
   volume(prefs.volume);

@@ -12,8 +12,13 @@
 - **Tutte le stazioni del tuo paese**, o di più paesi, dall'elenco pubblico [Radio Browser](https://www.radio-browser.info): popolari, per genere, dalla A alla Z, ricerca.
 - **Canali tematici**: se l'emittente ha altri canali nell'elenco, un pulsante sotto l'animazione grande li mostra tutti.
 - Qualche canale tematico che in Radio Browser non c'è (RTL 102.5 Caliente, Napulè…) è già nell'app.
-- **Aggiungi una radio**: quelle che mancano dall'elenco, con l'indirizzo del loro flusso (nelle impostazioni).
-- **Preferite** nell'ordine che vuoi (si trascinano), loghi e titolo del brano quando la stazione lo manda.
+- **Aggiungi una radio**: quelle che mancano dall'elenco, con l'indirizzo del loro flusso o, se basta, quello del loro sito (nelle impostazioni). Su Android anche condividendo la pagina dal browser.
+- **Preferite** nell'ordine che vuoi (si trascinano), anche divise in gruppi, loghi e titolo del brano quando la stazione lo manda.
+- **Timer di spegnimento**: il volume scende piano e la radio si ferma.
+- **Sveglia** con la tua stazione (Android), una volta o nei giorni che vuoi. Se la stazione non risponde suona un tono.
+- **Riquadro per la schermata Home** (Android), e le tue radio come icone nella Home.
+- **Stazioni recenti e brani ascoltati**, da cercare sul web o copiare; una stazione **a caso** quando non sai cosa ascoltare.
+- **Copia delle preferite** in un file, uguale su Android e Windows. Legge anche gli elenchi M3U, PLS e OPML di altri lettori, e salva in M3U.
 - **Pausa e 30 secondi indietro** sulla diretta, poi si torna in diretta. Su Android si accende in *Impostazioni → Ascolto*: in pausa consuma dati.
 - **Equalizzatore**: sette bande e regolazioni pronte, su Android (anche in auto) e Windows.
 - **Ventidue stili animati**: barre del suono, occhio magico, VU meter, giradischi, cassetta, fiamme, città di notte, pianoforte, lampada lava… che si muovono col suono.

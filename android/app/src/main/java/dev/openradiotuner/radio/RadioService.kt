@@ -126,9 +126,9 @@ class RadioService : MediaBrowserServiceCompat() {
     companion object {
         private const val ID = 7330
         private const val CHANNEL = "radio"
-        private const val ACTION_TOGGLE = "dev.openradiotuner.radio.TOGGLE"
-        private const val ACTION_NEXT = "dev.openradiotuner.radio.NEXT"
-        private const val ACTION_PREVIOUS = "dev.openradiotuner.radio.PREVIOUS"
+        internal const val ACTION_TOGGLE = "dev.openradiotuner.radio.TOGGLE"
+        internal const val ACTION_NEXT = "dev.openradiotuner.radio.NEXT"
+        internal const val ACTION_PREVIOUS = "dev.openradiotuner.radio.PREVIOUS"
         private const val ACTION_BACK = "dev.openradiotuner.radio.BACK"
         private const val ACTION_LIVE = "dev.openradiotuner.radio.LIVE"
         private val TRUSTED = setOf(
@@ -137,6 +137,8 @@ class RadioService : MediaBrowserServiceCompat() {
             "com.google.android.googlequicksearchbox", // Assistente
         )
         private var current: RadioService? = null
+
+        internal fun intent(context: Context, action: String) = Intent(context, RadioService::class.java).setAction(action)
 
         /** Android 12+ puo' rifiutarlo se l'app e' dietro: la radio suona lo stesso finche' il processo vive. */
         internal fun start(context: Context) {

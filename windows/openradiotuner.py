@@ -53,6 +53,12 @@ def main():
         size = {"max": size.get("max", False)}
     window = webview.create_window(NAME, local.url, width=size.get("w", 1240), height=size.get("h", 780), min_size=(420, 480),
                                    maximized=size.get("max", False), background_color="#0B0E12")
+
+    def ask_file(name):
+        got = window.create_file_dialog(webview.FileDialog.SAVE, save_filename=name, file_types=(f"OpenRadioTuner (*{Path(name).suffix})",))
+        return got if isinstance(got, str) else got[0] if got else None
+
+    radio.ask_file = ask_file
     state = {"max": size.get("max", False), "w": size.get("w", 1240), "h": size.get("h", 780)}
 
     def resized(w, h):

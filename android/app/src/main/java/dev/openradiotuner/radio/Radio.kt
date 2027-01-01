@@ -143,13 +143,26 @@ object Radio {
 
     val on: Boolean get() = state == State.PLAYING || state == State.CONNECTING
 
+    /** L'ha accesa la sveglia; e la stazione non rispondeva, quindi suona il tono. */
+    private var waking = false
+    private var ringing = false
+
+    /** Chi ha sentito la sveglia ora comanda la radio: non si spegne piu' da sola dopo un'ora. */
+    private fun awake() { if (waking) RadioSleep.cancel() }
+
     // ---- comandi ----
 
-    fun play(s: Station, from: List<Station> = emptyList()) {
+    /** [alarm]: la chiama la sveglia, e suona col volume delle sveglie. */
+    fun play(s: Station, from: List<Station> = emptyList(), alarm: Boolean = false) {
+        awake()
+        waking = alarm
+        ringing = false
+        RadioGroups.playing = null
         queue = from.ifEmpty { queue.takeIf { q -> q.any { it.id == s.id } } ?: emptyList() }
         if (s.id != station?.id) song = ""
         station = s
         RadioPrefs.setLast(app, s)
+        RadioHistory.played(app, s)
         silentSince = SystemClock.elapsedRealtime()
         tries = 0
         everPlayed = false
@@ -185,7 +198,7 @@ object Radio {
         pausedAt = SystemClock.elapsedRealtime()
         main.removeCallbacks(retry)
         // Solo la pausa chiesta da chi ascolta tiene il segno: con le casse staccate o un'altra app non si scarica per niente.
-        if ((by == By.USER || by == By.SESSION) && fed && (load?.span ?: 0) > 0 && RadioShift.enabled(app)) hold() else { song = ""; player?.stop() }
+        if ((by == By.USER || by == By.SESSION) && fed && !ringing && (load?.span ?: 0) > 0 && RadioShift.enabled(app)) hold() else { song = ""; player?.stop() }
         set(State.PAUSED)
     }
 
@@ -213,6 +226,7 @@ object Radio {
         if (shift.lag(now, at()) < ShiftRules.NEAR_MS) shift.live(now, at())
         Diag.log("Radio: riprende da ${ShiftRules.clock(lag())} fa, scorta ${reserve() / 1000} s, ${(load?.bytes ?: 0) / 1000} KB")
         set(if (ready) State.PLAYING else State.CONNECTING)
+        if (waking) { awake(); waking = false; dress(p) }
         RadioService.start(app)
         p.play()
         return true
@@ -239,7 +253,7 @@ object Radio {
     internal fun shiftChanged() { if (!RadioShift.enabled(app)) { forget("spento"); shift.live(SystemClock.elapsedRealtime(), at()) }; changed() }
 
     /** Si puo' tornare indietro in questo momento? */
-    val canRewind: Boolean get() = (load?.span ?: 0) > 0 && RadioShift.enabled(app) && (held || state == State.PLAYING)
+    val canRewind: Boolean get() = !ringing && (load?.span ?: 0) > 0 && RadioShift.enabled(app) && (held || state == State.PLAYING)
 
     /** Indietro rispetto alla diretta, in ms; 0 = in diretta. */
     fun lag(): Long {
@@ -287,10 +301,11 @@ object Radio {
     /** Avanti (1) e indietro (-1): fra i preferiti se la radio e' un preferito, se no nell'elenco da cui viene. */
     fun step(by: Int) {
         val fav = RadioPrefs.favorites(app)
-        val list = if (fav.size > 1 && (queue.isEmpty() || fav.any { it.id == station?.id })) fav else queue.ifEmpty { fav }
+        val group = RadioGroups.playing?.takeIf { g -> RadioGroups.stations(app, g).any { it.id == station?.id } }
+        val list = if (group != null) RadioGroups.stations(app, group) else if (fav.size > 1 && (queue.isEmpty() || fav.any { it.id == station?.id })) fav else queue.ifEmpty { fav }
         // Le mute si saltano: si riprovano toccandole.
         val now = station ?: RadioPrefs.last(app)
-        RadioRules.neighbour(list.filter { it.id == now?.id || !RadioHealth.muted(it) }, now, by)?.let { play(it, list) }
+        RadioRules.neighbour(list.filter { it.id == now?.id || !RadioHealth.muted(it) }, now, by)?.let { play(it, list); RadioGroups.playing = group }
     }
 
     /** Chiude tutto: niente piu' sessione ne' notifica. L'ultima radio resta nelle preferenze. */
@@ -305,8 +320,11 @@ object Radio {
         load = null
         song = ""
         problem = null
+        waking = false
+        ringing = false
         set(State.OFF)
         session?.isActive = false
+        RadioSleep.cancel()
     }
 
     /**
@@ -382,10 +400,38 @@ object Radio {
         sourceSince = SystemClock.elapsedRealtime()
         titles.clear()
         val p = openPlayer()
-        p.setMediaSource(stream(s))
+        dress(p)
+        p.repeatMode = if (ringing) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
+        p.setMediaSource(if (ringing) tone() else stream(s))
         p.prepare()
         p.play()
     }
+
+    /** Musica o sveglia: cambiano il volume che conta e chi chiede l'audio. */
+    private fun dress(p: ExoPlayer) {
+        p.setAudioAttributes(AudioAttributes.Builder().setUsage(if (waking) C.USAGE_ALARM else C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), !waking)
+        p.setHandleAudioBecomingNoisy(!waking)
+        p.volume = 1f
+        if (waking) AlarmFocus.take() else AlarmFocus.drop()
+    }
+
+    /** Il tono di riserva della sveglia: sta nell'app, non serve la rete. */
+    private fun tone(): MediaSource = ProgressiveMediaSource.Factory(androidx.media3.datasource.DefaultDataSource.Factory(app))
+        .createMediaSource(MediaItem.fromUri(Uri.parse("android.resource://${app.packageName}/${R.raw.sveglia}")))
+
+    private fun ring() {
+        Diag.log("Radio: la sveglia non parte, suono il tono")
+        ringing = true
+        noLight = true
+        silentSince = SystemClock.elapsedRealtime()
+        tries = 0
+        song = ""
+        set(State.CONNECTING)
+        connect()
+    }
+
+    /** Da 0 a 1, sopra il volume del telefono: il timer che sfuma, la sveglia durante una telefonata. */
+    internal fun fade(v: Float) { player?.volume = v }
 
     private val events = object : Player.Listener {
         /** In pausa la memoria e' piena (o il flusso e' caduto): non si scarica piu' niente. */
@@ -412,7 +458,7 @@ object Radio {
                     val now = SystemClock.elapsedRealtime()
                     if (!fed) { first = at(); peak = first; shift.live(now, first) } else if (!shift.shifted) shift.live(now, at())
                     silentSince = 0L; tries = 0; everPlayed = true; fed = true
-                    if (light == null) station?.let(RadioHealth::works)
+                    if (light == null && !ringing) station?.let(RadioHealth::works)
                     set(State.PLAYING)
                 }
                 Player.STATE_ENDED -> again("flusso finito")
@@ -443,7 +489,7 @@ object Radio {
 
     private fun showTitle() {
         val t = titles.at(player?.currentPosition ?: return) ?: return
-        if (t != song && on) { song = t; publish() }
+        if (t != song && on) { song = t; station?.let { RadioHistory.song(app, it, t) }; publish() }
     }
 
     /** Suono gia' ricevuto e non ancora uscito, in ms. */
@@ -483,7 +529,7 @@ object Radio {
             if (p.playbackState == Player.STATE_BUFFERING && now - soughtAt > SOUGHT_MS) { silentSince = now; set(State.CONNECTING) }
         }
         if (note != null && now > noteUntil) { note = null; publish() }
-        if (everPlayed && silentSince > 0 && now - silentSince > GIVE_UP_MS) return fail()
+        if (everPlayed && silentSince > 0 && now - silentSince > patience()) return fail()
         if (light != null) {
             if (!fed && now - sourceSince > LIGHT_START_MS) { Diag.log("Radio: la versione leggera non parte"); noLight = true; use(station ?: return, null) }
             else if (state == State.PLAYING && !shift.shifted && judge.steady(now)) goBest()
@@ -534,6 +580,7 @@ object Radio {
 
     /** Il brano, e se la rete e' debole con che versione si ascolta. */
     fun text(context: Context): String {
+        if (ringing) return context.getString(R.string.radio_alarm_tone)
         val kbit = source?.bitrate ?: 0
         note?.let { return context.getString(it, kbit) }
         val behind = lag()
@@ -550,7 +597,8 @@ object Radio {
         tries++
         if (!fed && source?.hls == true) edge = true
         Diag.log("Radio: $why, riprovo ($tries)")
-        if (now - silentSince > if (everPlayed) GIVE_UP_MS else GIVE_UP_START_MS) return fail()
+        if (ringing) return fail()
+        if (now - silentSince > patience()) return fail()
         set(State.CONNECTING)
         main.removeCallbacks(retry)
         val wait = RadioRules.retryMs(tries)
@@ -579,7 +627,11 @@ object Radio {
         }
     }
 
+    /** Per quanto si riprova. Chi dorme non se ne accorge: alla sveglia basta poco e si passa al tono. */
+    private fun patience() = if (everPlayed && !waking) GIVE_UP_MS else GIVE_UP_START_MS
+
     private fun fail() {
+        if (waking && !ringing) return ring()
         val cm = app.getSystemService(android.net.ConnectivityManager::class.java)
         problem = if (cm?.activeNetwork == null) R.string.radio_no_network else R.string.radio_not_answering
         // Mai partita, e internet c'era: ce lo si ricorda, nell'elenco si vede.
@@ -593,7 +645,7 @@ object Radio {
         val was = state
         state = s
         main.removeCallbacks(tick)
-        if (on) main.postDelayed(tick, 1000)
+        if (on) main.postDelayed(tick, 1000) else AlarmFocus.drop()
         if (was != s) { RadioService.stateChanged(); RadioResume.radioChanged() }
         publish()
     }
@@ -619,13 +671,13 @@ object Radio {
             override fun onSkipToNext() = step(1)
             override fun onSkipToPrevious() = step(-1)
             override fun onPlayFromSearch(query: String?, extras: Bundle?) = playNamed(query.orEmpty())
-            override fun onPlayFromMediaId(mediaId: String?, extras: Bundle?) { Browse.find(app, mediaId.orEmpty()) { s, list -> play(s, list) } }
+            override fun onPlayFromMediaId(mediaId: String?, extras: Bundle?) { Browse.find(app, mediaId.orEmpty()) { s, list, group -> play(s, list); RadioGroups.playing = group } }
         }, main)
         publish()
     }
 
     /** La radio e' cambiata, o sono cambiati i preferiti: lo si dice a chi guarda. */
-    internal fun changed() { main.post { RadioService.favoritesChanged(); publish() } }
+    internal fun changed() { main.post { RadioService.favoritesChanged(); RadioShortcuts.refresh(app); publish() } }
 
     /** Solo per chi guarda (prova delle radio in corso): sessione e notifica non cambiano. */
     internal fun repaint() { if (!painting) { painting = true; main.postDelayed({ painting = false; listeners.forEach { it() } }, 300) } }
@@ -658,6 +710,7 @@ object Radio {
             m.setMetadata(station?.takeIf { state != State.OFF }?.let(::metadata))
         }
         RadioService.refresh()
+        RadioWidget.refresh()
         listeners.forEach { it() }
     }
 

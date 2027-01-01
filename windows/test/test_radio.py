@@ -11,6 +11,7 @@ from pathlib import Path
 
 HERE = Path(__file__).parent.parent
 sys.path.insert(0, str(HERE))
+import copia  # noqa: E402
 import elenco  # noqa: E402
 import flusso  # noqa: E402
 import server  # noqa: E402
@@ -133,11 +134,74 @@ class Sound(unittest.TestCase):
         self.assertEqual(sound, flusso.Transport().audio_of(ts))
 
 
+class Extras(unittest.TestCase):
+    """Copia delle preferite, gruppi, cronologia, flussi dentro una pagina."""
+    one = dict(station("A", url="http://a/1"), id="a")
+    two = dict(station("B", url="http://b/2"), id="b")
+
+    def test_copy_and_back(self):
+        have, groups = [self.one, self.two], [{"name": "Viaggio", "ids": ["a"]}]
+        got = copia.read(copia.to_json(have, groups))
+        self.assertEqual((have, groups), got)
+        self.assertEqual((have, groups), copia.merge(have, groups, *got))
+        same, new = self.two | {"id": "x"}, self.one | {"id": "n", "url": "http://n/"}
+        favorites, g = copia.merge(have, groups, [same, new], [{"name": "Viaggio", "ids": ["x"]}, {"name": "Casa", "ids": ["n", "tolta"]}])
+        self.assertEqual(["a", "b", "n"], [s["id"] for s in favorites])
+        self.assertEqual([{"name": "Viaggio", "ids": ["a", "b"]}, {"name": "Casa", "ids": ["n"]}], g)
+        self.assertEqual(([], []), copia.read('{"favorites":[{"id":"../x","url":"http://x/"},{"id":"y","url":"file:///x"},3]}'))
+        # Dal telefono etichette e sito vuoti non ci sono.
+        phone = '{"app":"OpenRadioTuner","version":1,"favorites":[{"id":"p","name":"P","url":"http://p/","hls":false,"logo":"","country":"IT","place":"","codec":"MP3","bitrate":96}],"groups":[]}'
+        self.assertEqual(("", "", 96), tuple(copia.read(phone)[0][0][k] for k in ("tags", "site", "bitrate")))
+
+    def test_lists_of_others(self):
+        names = lambda t: [(s["name"], s["url"]) for s in copia.read(t)[0]]
+        self.assertEqual([("Uno, due", "http://a/1")], names('#EXTM3U\n#EXTINF:-1 tvg-logo="http://l/x,y.png",Uno, due\nhttp://a/1\nfile:///c'))
+        self.assertEqual([("A", "http://a/1"), ("b.it", "https://b.it/2")], names("[playlist]\nFile1=http://a/1\nTitle1=A\nFile2=https://b.it/2"))
+        self.assertEqual([("R&B", "http://a/?x=1&y=2")], names('<opml><body><outline text="R&amp;B" URL="http://a/?x=1&amp;y=2"/></body></opml>'))
+        self.assertEqual([], names("<html></html>") + names("appunti") + names("{rotto"))
+        # Lo stesso id che da' Java (UUID.nameUUIDFromBytes) sul telefono.
+        self.assertEqual("mia-5d41402a-bc4b-3a76-b971-9d911017c592", copia.MINE + str(copia._java_uuid(b"hello")))
+
+    def test_streams_of_a_page(self):
+        page = """<script src="/player.js"></script><img src="https://r.it/live/logo.png"><a href="/news">x</a>
+            <script>var o={"url":"https:\\/\\/cdn.it\\/r\\/stream.m3u8?x=1&amp;y=2"}</script><audio src='//ice.it:8000/r.mp3'></audio><a data-s="http://s.it:8000/live">"""
+        self.assertEqual(["https://ice.it:8000/r.mp3", "https://cdn.it/r/stream.m3u8?x=1&y=2", "http://s.it:8000/live"], flusso.streams(page, "https://r.it/ascolta"))
+
+    def test_server(self):
+        with tempfile.TemporaryDirectory() as d:
+            r = server.Radio(d, HERE / "web", "it", "IT")
+            r.save(favorites=[station(n) for n in "ABCD"])
+            self.assertEqual(list("CBAD"), [f["name"] for f in r.api_order({"ids": ["C", "A"]})])  # un gruppo: le altre non si muovono
+            self.assertEqual([{"name": "Casa", "ids": ["A"]}], r.api_save({"groups": [{"name": " Casa ", "ids": ["A", "A"]}, {"name": ""}]})["prefs"]["groups"])
+            r.heard("Radio Uno", "A - B")
+            r.heard("Radio Uno", "A - B")
+            r.heard("Radio Uno", "RADIO UNO")
+            self.assertEqual(["A - B"], [x["s"] for x in server.Radio(d, HERE / "web", "it", "IT").api_songs({})])
+            self.assertEqual({}, r.api_export({}))
+            file = Path(d) / "x.json"
+            r.ask_file = lambda name: file
+            self.assertEqual({"saved": 4}, r.api_export({"kind": "json"}))
+            r.save(favorites=[], groups=[])
+            got = r.api_import({"text": file.read_text(encoding="utf-8")})
+            self.assertEqual((1, 3), (got["new"], got["old"]))  # qui hanno tutte lo stesso indirizzo
+            self.assertEqual([{"name": "Casa", "ids": ["C"]}], got["prefs"]["groups"])
+            self.assertEqual([], r.api_forget({})["prefs"]["recent"])
+            self.assertEqual([], r.api_songs({}))
+
+
 class FakeRadio(BaseHTTPRequestHandler):
     """Una radio finta alla vecchia maniera (ICY), che cade a ogni collegamento."""
     calls = 0
 
     def do_GET(self):
+        if self.path == "/sito":
+            body = b'<!doctype html><title>Radio Finta</title><audio src="/live.mp3"></audio>'
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
         FakeRadio.calls += 1
         self.wfile.write(b"ICY 200 OK\r\nContent-Type: audio/mpeg\r\nicy-metaint: 4170\r\n\r\n")
         title = b"StreamTitle='Brano %d';" % FakeRadio.calls
@@ -181,6 +245,8 @@ class Live(unittest.TestCase):
             self.assertEqual(["Altro nome"], [f["name"] for f in r.prefs["favorites"]])
             r.directory.loaded["IT"] = {"stations": [station("Altro", site="altro.it", url="http://a/1")], "genres": {}, "date": 9e9}
             self.assertEqual(["Altro nome"], [s["name"] for s in r.api_search({"text": "altro nome"})])
+            page = r.api_add({"url": self.url + "sito"})["station"]
+            self.assertEqual(("Radio Finta", self.url + "live.mp3", "127.0.0.1"), (page["name"], page["url"], page["site"]))
             self.assertEqual({}, r.api_add({"url": "file:///c:/x"}))
             self.assertEqual({}, r.api_add({"url": "http://127.0.0.1:1/"}))
             with self.assertRaises(OSError):
@@ -210,7 +276,7 @@ class Live(unittest.TestCase):
                 self.assertEqual(("audio/mpeg", mp3(10)[:2000]), (kind, sound))
                 self.assertEqual(["Finta"], [f["name"] for f in json.loads(call(s.url + "api/favorite", {"id": "Finta"})[1])])
                 r.save(favorites=[station(n) for n in "ABC"])
-                self.assertEqual(["C", "A", "B"], [f["name"] for f in json.loads(call(s.url + "api/order", {"ids": ["C", "A", "tolta"]})[1])])
+                self.assertEqual(["C", "B", "A"], [f["name"] for f in json.loads(call(s.url + "api/order", {"ids": ["C", "A", "tolta"]})[1])])
                 self.assertEqual("Finta", json.loads((Path(d) / "preferenze.json").read_text(encoding="utf-8"))["last"]["name"])
             finally:
                 r.api_stop({})

@@ -32,15 +32,19 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import dev.openradiotuner.R
+import dev.openradiotuner.radio.AddRules
 import dev.openradiotuner.radio.Genre
 import dev.openradiotuner.radio.Radio
 import dev.openradiotuner.radio.RadioAdd
 import dev.openradiotuner.radio.RadioCheck
 import dev.openradiotuner.radio.RadioDirectory
 import dev.openradiotuner.radio.RadioEq
+import dev.openradiotuner.radio.RadioGroups
 import dev.openradiotuner.radio.RadioHealth
+import dev.openradiotuner.radio.RadioHistory
 import dev.openradiotuner.radio.RadioPrefs
 import dev.openradiotuner.radio.RadioShift
+import dev.openradiotuner.radio.RadioShortcuts
 import dev.openradiotuner.radio.Station
 import dev.openradiotuner.radio.StationList
 
@@ -79,6 +83,10 @@ class TunerActivity : Activity() {
     private val places = LinkedHashMap<Tab, TextView>()
     private val chips = LinkedHashMap<Tab, TextView>()
     private lateinit var tabs: LinearLayout
+    /** I gruppi delle preferite, sopra di loro; [group] quello scelto, null = tutte. */
+    private lateinit var groupRow: HorizontalScrollView
+    private lateinit var groupTabs: LinearLayout
+    private var group: String? = null
     private lateinit var country: TextView
     /** Impostazioni e categorie, e sopra, con piu' di una nazione, le nazioni. */
     private lateinit var genreRow: LinearLayout
@@ -131,12 +139,25 @@ class TunerActivity : Activity() {
 
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); asked(intent) }
 
-    /** «Metti Radio Deejay su OpenRadioTuner», dall'assistente. */
-    private fun asked(i: Intent?) { if (i?.action == MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH) Radio.playNamed(i.getStringExtra(SearchManager.QUERY).orEmpty()) }
+    /** «Metti Radio Deejay su OpenRadioTuner» dall'assistente, una radio nella Home, un indirizzo condiviso. */
+    private fun asked(i: Intent?) {
+        when (i?.action) {
+            MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH -> Radio.playNamed(i.getStringExtra(SearchManager.QUERY).orEmpty())
+            RadioShortcuts.ACTION -> RadioShortcuts.station(i)?.let { Radio.play(it, RadioPrefs.favorites(this)) }
+            Intent.ACTION_SEND -> AddRules.shared(i.getStringExtra(Intent.EXTRA_TEXT).orEmpty())?.let { (url, name) -> SettingsUi.add(this, url, name.ifEmpty { i.getStringExtra(Intent.EXTRA_SUBJECT).orEmpty() }) }
+        }
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(code: Int, result: Int, data: Intent?) {
+        @Suppress("DEPRECATION") super.onActivityResult(code, result, data)
+        if (result == RESULT_OK) data?.data?.let { ExtrasUi.result(this, code, it) }
+    }
 
     override fun onStart() {
         super.onStart()
         Radio.addListener(changed)
+        RadioShortcuts.refresh(this)
         if (wide != null) { lists = null; refresh(); load() } // dalla cache, o di nuovo se e' vecchio
     }
 
@@ -225,6 +246,8 @@ class TunerActivity : Activity() {
         val rewind = plain(R.drawable.ic_radio_back30, R.string.radio_back30) { Radio.rewind() }
         val live = RadioUi.live(this@TunerActivity, getString(R.string.radio_live), 13f) { Radio.goLive() }
         /** Sotto il disegno grande, solo se l'emittente ha altri canali. */
+        /** Il timer, e il resto che si puo' fare con la stazione. */
+        val sleep = soft("") { ExtrasUi.sleep(this@TunerActivity) }
         val channels = soft("") { SettingsUi.channels(this@TunerActivity, family) }.apply { visibility = View.GONE }
 
         fun paint() {
@@ -242,6 +265,7 @@ class TunerActivity : Activity() {
             rewind.isEnabled = Radio.canRewind
             rewind.alpha = if (Radio.canRewind) 1f else 0.4f
             RadioUi.live(live, Radio.lag() > 0, style.accent)
+            sleep.text = ExtrasUi.sleepLabel(this@TunerActivity, R.string.radio_sleep_short)
             channels.visibility = if (family.isEmpty()) View.GONE else View.VISIBLE
             channels.text = getString(R.string.radio_channels, family.size)
         }
@@ -338,7 +362,10 @@ class TunerActivity : Activity() {
             if (shifts) { p.rewind.background = chipShape(0x1CFFFFFF); row(p.rewind to 1f, p.live to 2f) }
             val eq = soft(getString(R.string.radio_eq), RadioEq.on(context)) { SettingsUi.equalizer(this@TunerActivity) { equalized?.setTextColor(if (RadioEq.on(this@TunerActivity)) style.accent else Color.WHITE) } }
             equalized = eq
-            row(eq to 1f, soft(style.label) { SettingsUi.chooseStyle(this@TunerActivity) } to 1f)
+            val label = soft(style.label) { SettingsUi.chooseStyle(this@TunerActivity) }
+            val more = soft(getString(R.string.radio_more)) { (Radio.station ?: RadioPrefs.last(this@TunerActivity))?.let { ExtrasUi.station(this@TunerActivity, it) } }
+            // Di lato l'altezza e' poca: una riga sola.
+            if (side) row(eq to 1.5f, label to 1.1f, p.sleep to 1f, more to 0.7f) else { row(eq to 1f, label to 1f); row(p.sleep to 1f, more to 1f) }
         }
         val page = object : LinearLayout(this) {
             private val swipe = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
@@ -437,6 +464,10 @@ class TunerActivity : Activity() {
         newChip = { label, t -> chip(label) { choose(t) } }
         fillTabs()
         addView(row, LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = dp(8) })
+        groupTabs = strip()
+        groupRow = scroll(groupTabs)
+        groupChip = { label, onClick -> chip(label, onClick) }
+        addView(groupRow, LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = dp(8) })
         field = EditText(context).apply {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
             imeOptions = EditorInfo.IME_ACTION_SEARCH or EditorInfo.IME_FLAG_NO_EXTRACT_UI
@@ -467,13 +498,41 @@ class TunerActivity : Activity() {
             selector = ColorDrawable(0x18FFFFFF)
             clipToPadding = false
             setPadding(0, 0, 0, dp(10))
-            setOnItemClickListener { _, _, i, _ -> shown.getOrNull(i)?.let { hideKeyboard(this); Radio.play(it, shown) } }
+            setOnItemClickListener { _, _, i, _ -> shown.getOrNull(i)?.let { hideKeyboard(this); start(it, shown) } }
+            setOnItemLongClickListener { _, _, i, _ -> shown.getOrNull(i)?.let { ExtrasUi.station(this@TunerActivity, it) } != null }
             // Le preferite si ordinano dalla maniglia: finche' una e' in mano comanda [shown].
             grip = dp(52)
             onMove = { from, to -> shown = shown.toMutableList().apply { add(to, removeAt(from)) }; this@TunerActivity.adapter.notifyDataSetChanged() }
             onDrop = { if (it) RadioPrefs.order(this@TunerActivity, shown.map(Station::id)); favorites() }
         }
         addView(list, LinearLayout.LayoutParams(MATCH, 0, 1f))
+    }
+
+    /** Da un gruppo di preferite, avanti e indietro restano nel gruppo. */
+    private fun start(s: Station, from: List<Station>) {
+        Radio.play(s, from)
+        RadioGroups.playing = group.takeIf { tab == FAVORITES }
+    }
+
+    /** Una stazione qualunque fra quelle in vista che suonano. */
+    private fun random() = shown.filter { it.id != Radio.station?.id && !RadioHealth.muted(it) }.randomOrNull()?.let { start(it, shown) }
+
+    private var groupChip: (String, () -> Unit) -> TextView = { _, _ -> TextView(this) }
+    private fun fillGroups() {
+        val all = RadioGroups.all(this).map { it.name }
+        if (group !in all) group = null
+        groupRow.visibility = if (tab == FAVORITES && (all.isNotEmpty() || RadioPrefs.favorites(this).size > 1)) View.VISIBLE else View.GONE
+        groupTabs.removeAllViews()
+        fun add(v: TextView, on: Boolean) {
+            v.background = chipShape(if (on) style.accent else 0xFF262E39.toInt())
+            v.setTextColor(if (on) INK else Color.WHITE)
+            groupTabs.addView(v, LinearLayout.LayoutParams(WRAP, dp(42)).apply { marginEnd = dp(6) })
+        }
+        add(groupChip(getString(R.string.radio_random)) { random() }, false)
+        if (all.isEmpty()) return
+        for (g in listOf(null) + all) add(groupChip(g ?: getString(R.string.radio_all)) { group = g; load() }.apply {
+            if (g != null) setOnLongClickListener { ExtrasUi.group(this@TunerActivity, g); true }
+        }, g == group)
     }
 
     private var newFlag: (String, String) -> TextView = { _, _ -> TextView(this) }
@@ -506,7 +565,7 @@ class TunerActivity : Activity() {
 
     /** Le schede fisse e, con l'elenco, le categorie che hanno qualcosa. */
     private fun fillTabs() {
-        val wanted = listOf(POPULAR) + lists?.byGenre?.keys.orEmpty().map { Tab(it.label, it) } + ALL +
+        val wanted = listOf(POPULAR) + listOf(RECENT).filter { RadioHistory.stations(this).isNotEmpty() } + RANDOM + lists?.byGenre?.keys.orEmpty().map { Tab(it.label, it) } + ALL +
             listOf(MUTE).filter { lists?.all?.any(RadioHealth::muted) == true }
         if (tabs.childCount > 0 && wanted == chips.keys.toList()) return
         chips.clear()
@@ -539,6 +598,7 @@ class TunerActivity : Activity() {
     // ---- contenuto ----
 
     private fun choose(t: Tab) {
+        if (t == RANDOM) { random(); return }
         tab = t
         if (t != SEARCH && t != FAVORITES) home = t
         shown = emptyList()
@@ -562,6 +622,7 @@ class TunerActivity : Activity() {
         fillNations()
         paintCountry()
         country.contentDescription = RadioPrefs.countryName(code)
+        groupRow.visibility = View.GONE
         field.visibility = if (tab == SEARCH) View.VISIBLE else View.GONE
         val n = ++asked
         lists?.let { fill(it, n); return }
@@ -577,11 +638,15 @@ class TunerActivity : Activity() {
 
     private fun paintCountry() { country.text = (if (flags.size > 1) "" else countryShown).ifEmpty { "\uD83C\uDF10" } + (if (RadioCheck.running) " ${RadioCheck.percent}%" else if (RadioDirectory.downloading) " \u21BB" else "") }
 
-    private fun favorites() { if (list.held < 0) RadioPrefs.favorites(this).let { show(it, if (it.isEmpty()) R.string.radio_no_favorites else null) } }
+    private fun favorites() {
+        if (list.held >= 0) return
+        fillGroups()
+        RadioGroups.stations(this, group).let { show(it, if (it.isNotEmpty()) null else if (group == null) R.string.radio_no_favorites else R.string.radio_group_empty) }
+    }
 
     private fun fill(l: StationList, n: Int) {
         // Cambiando paese la categoria puo' non esserci piu'.
-        if (tab.genre != null && tab.genre !in l.byGenre || tab == MUTE && l.all.none(RadioHealth::muted)) { tab = POPULAR; home = POPULAR }
+        if (tab.genre != null && tab.genre !in l.byGenre || tab == MUTE && l.all.none(RadioHealth::muted) || tab == RECENT && RadioHistory.stations(this).isEmpty()) { tab = POPULAR; home = POPULAR }
         fillTabs()
         paintTabs()
         field.hint = getString(R.string.radio_search_hint, l.all.size)
@@ -589,6 +654,7 @@ class TunerActivity : Activity() {
         when {
             tab == FAVORITES -> favorites()
             tab == POPULAR -> show(l.popular, null)
+            tab == RECENT -> show(RadioHistory.stations(this), null)
             tab == ALL -> show(l.byName, null)
             tab == MUTE -> show(l.all.filter(RadioHealth::muted), null)
             tab.genre != null -> show(l.byGenre[tab.genre].orEmpty(), null)
@@ -714,6 +780,9 @@ class TunerActivity : Activity() {
         private const val INK = 0xFF1A1016.toInt()
         private val FAVORITES = Tab(R.string.radio_favorites)
         private val POPULAR = Tab(R.string.radio_popular)
+        private val RECENT = Tab(R.string.radio_recent)
+        /** Non e' una pagina: ne fa partire una a caso fra quelle in vista. */
+        private val RANDOM = Tab(R.string.radio_random)
         private val ALL = Tab(R.string.radio_all)
         /** Solo per il tasto in basso: vale l'ultima scheda guardata. */
         private val HOME = Tab(R.string.radio_name)

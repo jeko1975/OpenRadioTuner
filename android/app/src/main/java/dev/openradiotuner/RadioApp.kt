@@ -6,6 +6,7 @@ import android.content.SharedPreferences
 import android.util.Log
 import androidx.annotation.StringRes
 import androidx.car.app.connection.CarConnection
+import dev.openradiotuner.radio.RadioAlarm
 import dev.openradiotuner.radio.RadioResume
 
 class RadioApp : Application() {
@@ -18,6 +19,8 @@ class RadioApp : Application() {
                 RadioResume.onConnection(t == CarConnection.CONNECTION_TYPE_PROJECTION || t == CarConnection.CONNECTION_TYPE_NATIVE)
             }
         }.onFailure { Diag.error("stato di Android Auto", it) }
+        RadioAlarm.schedule(this)
+        dev.openradiotuner.radio.RadioWidget.refresh() // il riquadro puo' mostrare ancora la volta prima
     }
 
     companion object {

@@ -2,17 +2,21 @@
 import json
 import secrets
 import threading
+import time
 import urllib.parse
 import uuid
+import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from elenco import MINE, Check, Directory, read_json, write_json
+import copia
+from elenco import MINE, Check, Directory, plain, read_json, write_json
 from flusso import Stream, discover, plays
 
 TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
          ".json": "application/json; charset=utf-8", ".svg": "image/svg+xml", ".woff2": "font/woff2"}
-BASIC = {"countries": [""], "country": None, "favorites": [], "last": None, "style": "classic", "volume": 0.8, "tab": None, "eq": [0] * 7}
+BASIC = {"countries": [""], "country": None, "favorites": [], "last": None, "style": "classic", "volume": 0.8, "tab": None, "eq": [0] * 7, "groups": [], "recent": []}
+RECENT, SONGS = 30, 300
 
 
 class Radio:
@@ -24,7 +28,10 @@ class Radio:
         Path(data).mkdir(parents=True, exist_ok=True)
         self.prefs = BASIC | read_json(self.file, {})
         self.directory = Directory(Path(data), json.loads((self.web / "comuni.json").read_text(encoding="utf-8")))
-        self.directory.remember([s for s in [*self.prefs["favorites"], self.prefs["last"]] if s])
+        self.directory.remember([s for s in [*self.prefs["favorites"], self.prefs["last"], *self.prefs["recent"]] if s])
+        self.songs_file = Path(data) / "brani.json"
+        self.songs = read_json(self.songs_file, [])
+        self.ask_file = lambda name: None  # la finestra di Windows per scegliere dove salvare (openradiotuner.py)
         self.check = Check(self.directory, plays)
         self.stream, self.lock = None, threading.Lock()
 
@@ -47,7 +54,7 @@ class Radio:
             return {i: m["t"] for i, m in self.directory.mutes.items()}
 
     def api_save(self, q):
-        self.save(**{k: v for k, v in q.items() if k in BASIC and k not in ("favorites", "last")})
+        self.save(**{k: v for k, v in q.items() if k in BASIC and k not in ("favorites", "last", "recent")} | ({"groups": copia.groups_of(q["groups"])} if "groups" in q else {}))
         return self.api_state(q)
 
     def api_favorite(self, q):
@@ -57,9 +64,11 @@ class Radio:
         return self.prefs["favorites"]
 
     def api_order(self, q):
-        """Le preferite nell'ordine nuovo."""
+        """Le preferite nell'ordine nuovo. Se sono solo una parte (un gruppo) si scambiano i loro posti, le altre restano dove sono."""
         by = {f["id"]: f for f in self.prefs["favorites"]}
-        self.save(favorites=[by.pop(i) for i in q["ids"] if i in by] + list(by.values()))
+        ids = [i for i in dict.fromkeys(q["ids"]) if i in by]
+        new = iter(ids)
+        self.save(favorites=[by[next(new)] if f["id"] in ids else f for f in self.prefs["favorites"]])
         return self.prefs["favorites"]
 
     def api_list(self, q):
@@ -95,7 +104,7 @@ class Radio:
             new = self.stream
         if old:
             old.close()
-        self.save(last=s)
+        self.save(last=s, recent=([s] + [r for r in self.prefs["recent"] if r["id"] != s["id"]])[:RECENT])
         return {"id": new.id}
 
     def api_now(self, q):
@@ -103,6 +112,7 @@ class Radio:
         out = {"check": {"running": c.running, "total": c.total, "done": c.done, "mute": c.mute, "ended": c.ended}, "stream": None}
         if s:
             out["stream"] = s.info(float(q.get("t") or 0))
+            self.heard(s.station["name"], out["stream"]["song"])
             if s.played and s.station["id"] in self.directory.mutes:
                 self.directory.mark(s.station, True)
             new = s.station
@@ -110,6 +120,47 @@ class Radio:
             if s.played and any(f["id"] == new["id"] and f["url"] != new["url"] for f in self.prefs["favorites"]):
                 self.save(favorites=[new if f["id"] == new["id"] else f for f in self.prefs["favorites"]])
         return out
+
+    def heard(self, station, song):
+        """I brani ascoltati, i nuovi in cima. Molte radio fra un brano e l'altro mandano il proprio nome: non conta."""
+        if not song or plain(song) == plain(station) or any(x["s"] == song and x["r"] == station for x in self.songs[:3]):
+            return
+        self.songs = [{"t": int(time.time() * 1000), "r": station, "s": song}, *self.songs][:SONGS]
+        write_json(self.songs_file, self.songs)
+
+    def api_songs(self, q):
+        return self.songs
+
+    def api_forget(self, q):
+        """Svuota la cronologia."""
+        self.songs = []
+        write_json(self.songs_file, [])
+        self.save(recent=[])
+        return self.api_state(q)
+
+    def api_look(self, q):
+        """Cerca un brano nel browser di chi ascolta: solo quando lo chiede."""
+        webbrowser.open("https://duckduckgo.com/?" + urllib.parse.urlencode({"q": str(q["text"])[:200]}))
+        return {}
+
+    def api_export(self, q):
+        """{"saved": quante}; {} se si annulla."""
+        m3u, f = q.get("kind") == "m3u", self.prefs["favorites"]
+        path = self.ask_file("OpenRadioTuner" + (".m3u" if m3u else ".json"))
+        if not path:
+            return {}
+        Path(path).write_text(copia.to_m3u(f) if m3u else copia.to_json(f, self.prefs["groups"]), encoding="utf-8", newline="\n")
+        return {"saved": len(f)}
+
+    def api_import(self, q):
+        stations, groups = copia.read(str(q["text"]))
+        have = self.prefs["favorites"]
+        if stations:
+            new, groups = copia.merge(have, self.prefs["groups"], stations, groups)
+            self.save(favorites=new, groups=groups)
+            self.directory.remember(new)
+        new = len(self.prefs["favorites"]) - len(have)
+        return {"prefs": self.prefs, "new": new, "old": len(stations) - new}
 
     def api_pause(self, q):
         if self.stream:
@@ -194,7 +245,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         path, _ = self.path_of()
         call = getattr(self.server.radio, "api_" + path[4:], None) if path and path.startswith("api/") else None
-        body = self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 1_000_000))
+        body = self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 4_000_000))
         if not call:
             return self.answer(404)
         try:
